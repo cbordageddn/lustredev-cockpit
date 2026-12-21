@@ -1,0 +1,18 @@
+#!/bin/bash
+# The tests of lustredev-cockpit: the server's and its web service's
+# (Python) and the page's (Node), offline, in a few seconds; with --live
+# also against the real JIRA and Gerrit, on a copy of the user's state
+# (about two minutes)
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+# (the Python of the jira and gerrit tools, their packages being needed:
+# $LD_PYTHON, else that of the gc command, else python3)
+py=${LD_PYTHON:-}
+if [[ -z $py ]] && gc=$(command -v gc); then
+    py=$(head -1 "$(readlink -f "$gc")" | sed -n 's/^#! *\([^ ]*\).*/\1/p')
+fi
+[[ -n $py && -x $py ]] || py=python3
+[[ $1 == --live ]] && export LD_LIVE=1
+rc=0
+"$py" -m unittest test_server test_rules test_http ${LD_LIVE:+test_live} || rc=1
+node --test test_page.mjs || rc=1
+exit $rc

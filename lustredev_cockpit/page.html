@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>{title}</title>
+<style>
+{css}</style></head><body>
+<div class="bar"><span class="pwrap"><button id="pagebtn" title="The page shown; choose
+ another"></button><div id="pagemenu" hidden></div></span
+><span id="rdate" hidden><input type="date" id="rstart"
+ title="The report from this day"></span
+><button id="sprev" class="snav" title="The previous section">‹</button
+><span class="crumb"><select id="jump"
+ onchange="jump(this)" title="The section shown; choose one to go to it"
+><option value="">Go to section...</option></select></span
+><button id="snext" class="snav" title="The next section">›</button
+><button id="nsbtn" class="nsbtn" title="New section…"
+ onclick="sectionDialog()">+</button
+><span id="tnav" class="tnav"><button id="tprev"
+ title="Previous ticket of this section (k)">▲</button><span id="tpos"
+ title="Its place in the section (click: the top of the section)"
+></span><button id="tnext"
+ title="Next ticket of this section (j)">▼</button></span
+><span class="tjwrap"><input id="tjump" size="22" autocomplete="off"
+ placeholder="Go to ticket..."
+ title="The tickets of this section first, then the others: type to search"
+><div id="tpop" hidden></div></span
+><datalist id="tjumps"></datalist
+><span id="when" title="When it was generated, and its period"
+>{when}</span
+><button class="ic" id="ropen" hidden
+ title="Show the list of the tickets of this section">☰</button
+><button class="ic" id="rbtn" title="Refresh"
+ onclick="refresh('/?refresh=1{ticket_arg}')">↻</button
+><span class="mwrap"><button class="ic" id="morebtn" title="More: Full
+ refresh, Settings">⋯</button><div id="moremenu" hidden></div
+></span></div>
+<div id="changes" hidden></div>
+<aside id="rail" hidden><div class="rhd"><span class="rtw"><button
+ id="rsprev" class="rsnav" title="The previous section">‹</button><span
+ id="rtitle"></span><button id="rsecs" title="The other sections"
+>▾</button><button id="rsnext" class="rsnav" title="The next section"
+>›</button><div id="rsecpop" hidden></div></span><button
+ id="rclose" title="Hide this list">»</button></div><div
+ id="ritems"></div></aside>
+<script type="application/json" id="tmeta">{tickets}</script>
+<script type="application/json" id="cmeta">{changes}</script>
+<div id="content">
+{body}
+</div>
+<script type="application/json" id="pconf">{conf}</script>
+<script>
+{js}</script>
+</body></html>
