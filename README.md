@@ -224,7 +224,7 @@ last activity on them, in sections:
 - **Being retested**: a change whose every failed enforced test session
   is being run again (a retest said on Gerrit, or the session in Maloo's
   test queue) waits for its results: its -1 from Maloo is not a reason.
-- **Waiting for an answer/review**: you spoke last, or a change waits for
+- **Waiting for others**: you spoke last, or a change waits for
   review, build or tests.
 - **Waiting for other tickets**: blocked by JIRA links or open sub-tasks,
   or set by hand to wait for the changes of other tickets on some branches
@@ -312,8 +312,8 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   refresh" also ignores the cached details.
 - **After an action** (a comment, a reply, a status, a reviewer...): if
   it moved its ticket, a box in the corner, above that of the background
-  updates, says where it went ("Need my action → Waiting for an
-  answer/review", or no longer listed), the new section a link to it.
+  updates, says where it went ("Need my action → Waiting for others",
+  or no longer listed), the new section a link to it.
   After a snooze, a mute, "consider again", "handled" or setting what a
   ticket waits for (moved or not), it says what was done, and its
   **Cancel** undoes it.

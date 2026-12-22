@@ -150,7 +150,7 @@ class SectionsMixin:
                                 + ([("Ignored", how)] if how else []),
                                 links, [])
             if how:
-                ignored.setdefault("Waiting for an answer/review" if opened
+                ignored.setdefault("Waiting for others" if opened
                                    else "Not backported", []).append(
                     (ct, lines))
             else:
@@ -296,7 +296,7 @@ class SectionsMixin:
             if not report:
                 latest = max((e.ts for e in events), default=0)
 
-            # Waiting for an answer, not a todo, when I spoke last in the
+            # Waiting for others, not a todo, when I spoke last in the
             # ticket and in each of its changes; else the others' last words
             # in each show why it is a todo
             # The ignored events do not count: the one before them does
@@ -688,7 +688,7 @@ class SectionsMixin:
                          if typ != "gerrit-master" and "[NEW" in text]
             if (waits is not False and master_done
                     and backports):
-                put(backport_wait, "Waiting for an answer/review",
+                put(backport_wait, "Waiting for others",
                     max(mine_ts, latest), self.render(
                         f"## {key}{summary}",
                         head + self.wait_reason(t, answered, True)
@@ -697,7 +697,7 @@ class SectionsMixin:
                         links, events, ign=ign))
                 continue
             if waits:
-                put(waiting, "Waiting for an answer/review", mine_ts,
+                put(waiting, "Waiting for others", mine_ts,
                     self.render(
                         f"## {key}{summary}",
                         head + self.wait_reason(t, answered)
@@ -800,13 +800,13 @@ class SectionsMixin:
             waiting_all = waiting + backport_wait + (
                 self.backport_review_sections if gerrit else [])
             if waiting_all:
-                blocks.append(lambda: block("# Waiting for an answer/review",
+                blocks.append(lambda: block("# Waiting for others",
                                             waiting_all, ""))
             # The sections the tickets are in, for the urgent changes, and
             # their cards (of a section but Ignored if any)
             self.ticket_sections, self.ticket_lines = {}, {}
             for name, items in ([("Need my action", sections),
-                                 ("Waiting for an answer/review",
+                                 ("Waiting for others",
                                   waiting_all),
                                  ("Waiting for other tickets", blocked),
                                  ("To review", self.review_sections),

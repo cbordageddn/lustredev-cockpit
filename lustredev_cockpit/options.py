@@ -138,9 +138,11 @@ def parse_args():
                 f"not {o.subsections!r}")
     # The sections of the todo list in their order (the others after them),
     # and those not shown
-    o.sections_order = [x.strip() for x in conf.get(
+    # (a section renamed: its former name read as the new one)
+    renamed = {"Waiting for an answer/review": "Waiting for others"}
+    o.sections_order = [renamed.get(x.strip(), x.strip()) for x in conf.get(
         "sections_order", "").split(",") if x.strip()]
-    o.sections_hidden = [x.strip() for x in conf.get(
+    o.sections_hidden = [renamed.get(x.strip(), x.strip()) for x in conf.get(
         "sections_hidden", "").split(",") if x.strip()]
     o.report_entry_text = conf.get("report_entry", "").strip('"') \
         or REPORT_ENTRY

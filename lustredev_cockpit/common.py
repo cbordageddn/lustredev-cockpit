@@ -19,7 +19,7 @@ NOT_PEOPLE_RE = re.compile(r"(bot|robot|janitor|builder|ai review|checkpatch"
                            r"|maloo|jenkins|autotest)", re.I)
 # The sections an ignored ticket may come from, the most important first
 IGNORED_ORIGINS = ["Need my action",
-                   "Waiting for an answer/review", "Waiting for other tickets",
+                   "Waiting for others", "Waiting for other tickets",
                    "To review", "Not backported", "Tracked"]
 # The relations of a ticket to the ones it waits for while they are open
 BLOCKING_RELS = ("depends on", "is blocked by", "is implemented by",

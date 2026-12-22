@@ -794,8 +794,8 @@ function secColor(name) {
   name = name.replace(/^# /, "");
   return /^Need my action/.test(name) ? "#cf222e"
     : /^Urgent/.test(name) ? "#bc4c00"
-    : /^Waiting for an answer/.test(name) ? "#54aeff"
-    : /^Waiting for other/.test(name) ? "#d4a72c"
+    : /^Waiting for others\b/.test(name) ? "#54aeff"
+    : /^Waiting for other tickets/.test(name) ? "#d4a72c"
     : /^To review/.test(name) ? "#8250df" : "#8c959f";
 }
 // The ticket at the top of the window, among those of its section
@@ -2035,6 +2035,12 @@ function showChanges() {
   let old = null;
   try { old = JSON.parse(localStorage.getItem(store) || "null"); }
   catch (e) {}
+  // (a section renamed: its former name read as the new one)
+  if (old) Object.values(old).forEach(v => {
+    if (typeof v.sec === "string")
+      v.sec = v.sec.replace("Waiting for an answer/review",
+                            "Waiting for others");
+  });
   // (when the page compared with was shown)
   const oldTs = +localStorage.getItem(store + ":ts") || 0;
   // (one of another form, keyed otherwise: not compared)
@@ -3499,7 +3505,7 @@ function dress() {
       else if (/^\s*(Blocked|Waits for):/.test(l.textContent))
         l.classList.add("rbox", "block");
     });
-    if (d.closest("details.l0") && /^Waiting for an answer/.test(
+    if (d.closest("details.l0") && /^Waiting for others\b/.test(
         sumText0(d.closest("details.l0").querySelector(":scope > summary"))
           .replace(/^# /, "")))
       d.querySelectorAll(":scope > .line.rbox, :scope > details.rbox")
@@ -4630,7 +4636,7 @@ function setup() {
   // The sections of my tickets: filters by priority and by severity, as
   // in their Status lines (the same choice in each of them)
   const mine = ["Need my action",
-                "Waiting for an answer/review", "Waiting for other tickets"];
+                "Waiting for others", "Waiting for other tickets"];
   sectionTools().forEach(sec => {
     const name = sumText(sec.querySelector(":scope > summary"))
       .replace(/^# /, "");
