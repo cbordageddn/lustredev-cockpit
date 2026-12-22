@@ -988,3 +988,28 @@ dialog.beta button { float: right; padding: 4px 14px; border-radius: 6px;
   background: #fff; color: #1a7f37; border-radius: 6px; padding: 1px 8px;
   font-size: 12px; cursor: pointer; }
 .line.hline .hrm:hover { color: #cf222e; border-color: #ff8182; }
+/* The reasons by change (same Change-Id): its subject on top, a row per
+   branch */
+.rcol.rchg { flex: 1 1 320px; }
+.rcol .rhead .rsub { font-weight: 600; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.rcol .rhead .rcid { font: 11px ui-monospace, monospace; color: #8c959f;
+  font-weight: 400; margin-left: 6px; flex: none; }
+.rgrp .rbrc { background: #eaeef2; border-radius: 10px; padding: 0 7px;
+  font-size: 12px; font-weight: 600; color: #424a53; min-width: 52px;
+  text-align: center; flex: none; }
+.rcol.rchg .rhead { justify-content: flex-start; }
+/* The reasons of a change: under its chips, one per line across the box,
+   their details muted */
+.rgrp.rlist { flex-wrap: wrap; row-gap: 1px; }
+.rgrp.rlist:not(:last-child) { margin-bottom: 7px; }
+.rgrp.rlist > .rtxt { order: 2; flex: 1 0 100%; }
+.rgrp.rlist > .actbtn { order: 1; margin-left: auto; }
+.rgrp.rlist a.reason { display: block !important; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.rgrp.rlist a.reason::before { content: "\2022  " !important;
+  color: #e0a3a3; }
+.rcol.rwait .rgrp.rlist a.reason::before { color: #9ac7f5; }
+.rgrp.rlist .rcomma { display: none; }
+.rgrp .rdim { color: #8c959f; font-weight: 400; }
+.rgrp .rtxt.rnone { white-space: nowrap; }

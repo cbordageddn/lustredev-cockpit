@@ -324,6 +324,10 @@ class Report(RenderMixin, LocalMixin, GerritMixin, JiraMixin, SectionsMixin):
             ver = {name: v for v, name in st[2].get("Verified", [])}
             if any(v < 0 for v in ver.values()) and self.retesting(n):
                 what = "being retested"
+            elif ver.get("jenkins", 0) < 0:
+                what = "build failed (jenkins -1)"
+            elif ver.get("Maloo", 0) < 0:
+                what = "tests failed (Maloo -1)"
             elif self.waits_maloo(n):
                 what = "waiting for Maloo"
             elif ver.get("jenkins", 0) <= 0 or ver.get("Maloo", 0) <= 0:

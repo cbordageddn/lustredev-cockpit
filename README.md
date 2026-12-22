@@ -137,6 +137,11 @@ Each activity line gives its date, its source and what happened:
 Your JIRA tickets and the tickets of your open changes, with everyone's
 last activity on them, in sections:
 
+- **The reasons of a ticket**, at its top: a box per change (a change
+  and its backports: same Change-Id), with its subject, and a row per
+  branch giving the change, then what it needs, one reason per line
+  (its details in grey); the JIRA and ticket reasons in boxes of their
+  own.
 - **Need my action**: each ticket gives its reasons, which are:
   - **Someone else spoke last**, on JIRA or on one of its changes: a
     new comment (resolved or not, on an open change, or on a merged one

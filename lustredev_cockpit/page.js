@@ -1999,16 +1999,10 @@ function snapshot() {
     const rp = [...d.querySelectorAll(":scope > details")].find(x =>
       sumText(x.querySelector(":scope > summary")).trim() === "Reason:");
     if (rp)
-      parts = [...rp.querySelectorAll(".line.rcol")].map(l => {
-        const lbl = (l.querySelector(".lbl")?.textContent || "")
-          .replace(/:\s*$/, "").trim();
-        const grps = [...l.querySelectorAll(".rgrp")];
-        return [lbl, grps.length
-          ? grps.map(g => [g.querySelector(".rchip")?.textContent || "",
-                           splitWhy(g.querySelector(".rtxt")?.textContent
-                                    || "")])
-          : [["", splitWhy(l.querySelector(".val")?.textContent || "")]]];
-      });
+      parts = rowsByBranch(reasonRows([...rp.querySelectorAll(
+        ".line.rcol")]).filter(r => !r[3]))
+        .map(([lbl, rs]) => [lbl, rs.map(r => [r[1], splitWhy(
+          r[2]?.textContent || "")])]);
     for (const w of ["Reason", "Blocked", "Ignored", "Tracked", "Why",
                      "Reviewed"]) {
       if (parts.length) break;
@@ -4132,15 +4126,11 @@ function actionButtons() {
     // (its reasons, one per line: "<where>: <change> <reasons>", as in its
     // box)
     const txt = e => (e?.textContent || "").replace(/\s+/g, " ").trim();
-    const reasons = () => [...d.querySelectorAll(".line.rcol")]
-      .flatMap(l => {
-        const lbl = txt(l.querySelector(".lbl")).replace(/:$/, "");
-        const grps = [...l.querySelectorAll(".rgrp")];
-        const rows = grps.length ? grps.map(g => (txt(g.querySelector(
-          ".rchip")) + " " + txt(g.querySelector(".rtxt"))).trim())
-          : [txt(l.querySelector(".val"))];
-        return rows.filter(r => r).map(r => (lbl ? lbl + ": " : "") + r);
-      }).join("\n");
+    const reasons = () => reasonRows([...d.querySelectorAll(".line.rcol")])
+      .filter(r => !r[3])
+      .map(([lbl, n, t]) => [lbl, (n + " " + txt(t)).trim()])
+      .filter(([, r]) => r)
+      .map(([lbl, r]) => (lbl ? lbl + ": " : "") + r).join("\n");
     const at = sum.querySelector(".rbtn, .tbtn, .chips");
     acts.filter(a => a.where === "ticket").forEach(a => {
       const b = mk(a, "Run \u201c" + a.label + "\u201d for " + key,
@@ -5367,17 +5357,12 @@ function collapsedReasons() {
       });
       out.append(g);
     };
-    d.querySelectorAll(":scope > details.rbox .rcol:not(.rok)").forEach(c => {
-      const lbl = (c.querySelector(".lbl, .rhead")?.textContent || "")
-        .replace(/:\s*$/, "").trim();
-      const grps = [...c.querySelectorAll(".rgrp")];
-      add(lbl, grps.length
-        ? grps.map(g => [g.querySelector(".rchip")?.textContent || "",
-                         g.querySelector(".rtxt") || ""])
-        : [["", (c.querySelector(".val")?.textContent || "")
-            .replace(/;\s*/g, ", ")]],
-          wait || c.classList.contains("rwait") ? "cwait" : "");
-    });
+    const rcols = [...d.querySelectorAll(":scope > details.rbox .rcol")];
+    rowsByBranch(reasonRows(rcols).filter(r => !r[3]))
+      .forEach(([lbl, rs]) => add(lbl, rs.map(([, n, t]) => [n, n ? t || ""
+        : (t?.textContent || "").replace(/;\s*/g, ", ")]),
+        wait || rcols.some(c => c.classList.contains("rwait")) ? "cwait"
+          : ""));
     d.querySelectorAll(":scope > .line.rbox").forEach(l => {
       const m = l.textContent.match(/^\s*(Reason|Blocked|Waits for):\s*(.*)$/s);
       if (m) add(m[1] === "Reason" ? "" : m[1],
@@ -5905,13 +5890,30 @@ function reasonByChange(col) {
   out.className = "rgroups";
   groups.forEach((as, n) => {
     const row = document.createElement("div");
-    row.className = "rgrp";
+    // (its reasons under its chips, one per line, what is in parentheses
+    // at their end muted; the commas between them kept in the text,
+    // hidden)
+    row.className = "rgrp rlist";
     const chip = changeChip(n);
     const txt = document.createElement("span");
     txt.className = "rtxt";
     txt.setAttribute("style", st);
     as.forEach((a, i) => {
-      if (i) txt.append(", ");
+      if (i) {
+        const c = document.createElement("span");
+        c.className = "rcomma";
+        c.textContent = ", ";
+        txt.append(c);
+      }
+      const m = a.childNodes.length === 1 && a.firstChild.nodeType === 3
+        && a.textContent.match(/^(.*?)( \([^()]*\))$/s);
+      if (m) {
+        const dim = document.createElement("span");
+        dim.className = "rdim";
+        dim.textContent = m[2];
+        a.replaceChildren(m[1], dim);
+      }
+      if (!a.title) a.title = a.textContent;
       txt.append(a);
     });
     row.append(chip, txt);
@@ -5996,6 +5998,105 @@ function reasonColumns(d) {
     c.append(h, g);
     box.append(c);
   });
+  byChangeId(box);
+}
+// The columns of the branches regrouped by change: a column per Change-Id
+// (a change and its backports), its subject and Change-Id on top, a row
+// per branch (the branch as a chip, kept on the row as data-br); the
+// reasons about no change left in the column of their branch
+function byChangeId(box) {
+  const cols = [...box.children].filter(c => c.classList.contains("rbr")
+    || c.classList.contains("rwait") || c.classList.contains("rok"));
+  const groups = new Map();
+  cols.forEach(c => {
+    const br = (c.querySelector(":scope > .lbl, :scope > .rhead")
+      ?.textContent || "").replace(/:\s*$/, "").trim();
+    const cls = ["rbr", "rwait", "rok"].find(x => c.classList.contains(x));
+    c.querySelectorAll(".rgrp").forEach(g => {
+      const n = g.querySelector(".rchip")?.textContent.trim();
+      if (!n) return;
+      const ch = CHANGES[n] || [];
+      const id = ch[3] || "#" + n;
+      if (!groups.has(id))
+        groups.set(id, {subject: ch[0] || "", rows: [], cls: new Set()});
+      const x = groups.get(id);
+      x.rows.push({g, br});
+      x.cls.add(cls);
+    });
+  });
+  if (!groups.size) return;
+  const order = b => b === "master" ? "" : b;
+  const at = cols[0];
+  groups.forEach((x, id) => {
+    const col = document.createElement("div");
+    col.className = "line rcol rchg " + (x.cls.has("rbr") ? "rbr"
+      : x.cls.has("rwait") ? "rwait" : "rok");
+    const h = document.createElement("div");
+    h.className = "rhead";
+    const sub = document.createElement("span");
+    sub.className = "rsub";
+    sub.textContent = x.subject.replace(/^[A-Z][A-Z0-9]*-\d+\s+/, "")
+      || id;
+    sub.title = x.subject;
+    h.append(sub);
+    if (!id.startsWith("#")) {
+      const cid = document.createElement("span");
+      cid.className = "rcid";
+      cid.textContent = id.slice(0, 9);
+      cid.title = id;
+      h.append(cid);
+    }
+    const val = document.createElement("div");
+    val.className = "val";
+    const rg = document.createElement("div");
+    rg.className = "rgroups";
+    x.rows.sort((a, b) => order(a.br).localeCompare(order(b.br)))
+      .forEach(({g, br}) => {
+        g.dataset.br = br;
+        const b = document.createElement("span");
+        b.className = "rbrc";
+        b.textContent = br;
+        g.prepend(b);
+        rg.append(g);
+      });
+    val.append(rg);
+    col.append(h, val);
+    at.before(col);
+  });
+  // (the columns left with nothing)
+  cols.forEach(c => {
+    c.querySelectorAll(".rgroups").forEach(r => {
+      if (!r.children.length) r.remove();
+    });
+    const v = c.querySelector(":scope > .val") || c;
+    if (!c.querySelector(".rgrp") && !(c.querySelector(":scope > .val")
+        && v.textContent.trim())) c.remove();
+  });
+}
+// The rows of the reason columns COLS: [[branch, change, its reasons (an
+// element), whether it is a "nothing to do"]], the branch of a row
+// regrouped by change its own, else its column's
+function reasonRows(cols) {
+  return cols.flatMap(c => {
+    const lbl = (c.querySelector(":scope > .lbl, :scope > .rhead")
+      ?.textContent || "").replace(/:\s*$/, "").trim();
+    const grps = [...c.querySelectorAll(".rgrp")];
+    if (!grps.length)
+      return [[lbl, "", c.querySelector(".val") || c, false]];
+    return grps.map(g => [g.dataset.br || lbl,
+                          g.querySelector(".rchip")?.textContent || "",
+                          g.querySelector(".rtxt"),
+                          !!g.querySelector(".rtxt.rnone")]);
+  });
+}
+// The rows of REASONROWS by branch, in their order: [[branch, [rows]]]
+function rowsByBranch(rows) {
+  const m = new Map();
+  rows.forEach(r => {
+    if (!m.has(r[0])) m.set(r[0], []);
+    m.get(r[0]).push(r);
+  });
+  return [...m];
 }
 // The reasons of a Reason line, each a link to where it is in its ticket
 // A "+" adding a reviewer to the change NUM (of the ticket KEY) on Gerrit:
@@ -6285,6 +6386,17 @@ function reasonTarget(t, r) {
                                  l.textContent.trim())
                                && l.querySelector('span[style*="#c62828"]'));
   if (/red note/.test(r)) return t.querySelector(":scope > .note");
+  // Done on master, its backports in review: the first of them still open
+  if (/^done on master, backports in review/.test(r)) {
+    const b = lines("details.chg").find(d => {
+      const s = d.querySelector(":scope > summary");
+      const br = (sumText(s).match(/^\s*([\w.-]+):/) || [])[1];
+      return br && br !== "master"
+        && /^\s*Status:\s*active/.test(s.querySelector(".sline")
+                                         ?.textContent || "");
+    });
+    if (b) return b.querySelector(".sline") || b;
+  }
   if (/^waits|waited-for|waits for nothing/.test(r))
     return lines(".line").find(l => /^\s*Waits for:/.test(l.textContent))
       || lines(".line").find(l => /^\s*Status:/.test(l.textContent));
