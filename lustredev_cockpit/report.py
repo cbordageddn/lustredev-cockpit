@@ -642,6 +642,8 @@ class Report(RenderMixin, LocalMixin, GerritMixin, JiraMixin, SectionsMixin):
             self.t(key)
         if self.o.use_gerrit:
             self.do_gerrit()
+            if self.me and not self.report_mode:
+                self.drop_abandoned()
         if self.o.ticket:
             self.t(self.o.ticket).owned = True
         # The unpushed commits and the backports, both on Gerrit, at once
@@ -782,6 +784,8 @@ class Report(RenderMixin, LocalMixin, GerritMixin, JiraMixin, SectionsMixin):
                 tmp.unpushed_cands = [
                     u for u in tmp.unpushed_cands
                     if any(f": {u[0]} " in e.text for e in evs)]
+                if gerrit:
+                    tmp.drop_abandoned([key])
                 if gerrit and tmp.unpushed_cands:
                     tmp.do_unpushed()
             with ThreadPoolExecutor(3) as pool:

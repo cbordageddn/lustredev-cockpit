@@ -127,7 +127,9 @@ Each activity line gives its date, its source and what happened:
 - **JIRA**: comments, edits, status changes.
 - **Report files**: their dated entries, else their modification.
 - **git**: commits and amends from each worktree's reflog. An amend not in
-  any patch set of its change is marked as not pushed.
+  any patch set of its change is marked as not pushed. In the todo list,
+  the commits of a change abandoned (all the changes of its Change-Id on
+  its branch abandoned) are left out.
 - **Gerrit**: uploads, reviews, votes, comments, CI results.
 
 ## The todo list (the default)

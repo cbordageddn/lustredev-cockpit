@@ -1454,6 +1454,47 @@ class GerritMixin:
                 if groups:
                     self.maloo_queue[n] = groups
 
+    def drop_abandoned(self, keys=None):
+        """The local commits of an abandoned change left out (of the
+        tickets KEYS, else all): their activity, and the check that they
+        are pushed (a Change-Id with only abandoned changes on its branch;
+        with no branch, on all of them)"""
+        tickets = [t for k, t in self.tickets.items()
+                   if keys is None or k in keys]
+        cids = sorted({e.cid for t in tickets
+                       for e in t.events
+                       if e.type.startswith("git") and e.cid
+                       and not e.cid.startswith("subject:")})
+        states = {}
+
+        def query(chunk):
+            try:
+                return self.gerrit().search_changes(
+                    " OR ".join(f"change:{c}" for c in chunk), limit=500)
+            except Exception as e:
+                warn(f"Gerrit search of the local commits' changes failed: "
+                     f"{e}")
+                return []
+        with ThreadPoolExecutor(WORKERS) as pool:
+            for chs in pool.map(query, [cids[i:i + 20]
+                                        for i in range(0, len(cids), 20)]):
+                for ch in chs:
+                    states.setdefault(ch.get("change_id"), {}).setdefault(
+                        ch.get("branch"), set()).add(ch.get("status"))
+
+        def gone(cid, branch):
+            by = states.get(cid) or {}
+            sts = (by.get(branch, set()) if branch
+                   else set().union(*by.values()) if by else set())
+            return bool(sts) and sts == {"ABANDONED"}
+        for t in tickets:
+            t.events = [e for e in t.events
+                        if not (e.type.startswith("git") and gone(
+                            e.cid, e.type[4:] if e.type.startswith("git-")
+                            else None))]
+        self.unpushed_cands = [u for u in self.unpushed_cands
+                               if not gone(u[2], u[3])]
+
     def keep_changes(self):
         """Whether the requests of each change take the answers kept from
         before (as keep_source): {num: True or False} for those tracked by
