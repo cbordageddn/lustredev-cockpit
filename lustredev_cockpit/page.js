@@ -918,11 +918,12 @@ function navUpdate() {
     items.dataset.sec = name;
     const rt = document.getElementById("rtitle");
     rt.textContent = name.replace(/^# /, "") || "Tickets";
-    // (its title: to the section's title)
+    // (its ⤒: to the section's title; its title: the menu of the
+    // sections)
     const sec = list.length ? list[0].d.closest("details.l0") : null;
-    rt.title = sec ? "Go to the title of this section" : "";
-    rt.classList.toggle("rgo", !!sec);
-    rt.onclick = sec ? () => landOn(sec, "start", true) : null;
+    const top = document.getElementById("rtop");
+    top.onclick = sec ? () => landOn(sec, "start", true) : null;
+    top.disabled = !sec;
     items.replaceChildren(...list.map((x, i) => {
       const r = document.createElement("div");
       r.className = "ri";
@@ -1475,8 +1476,8 @@ function jumpWidth() {
   document.getElementById("snext").onclick = () => secStep(1);
   document.getElementById("rsprev").onclick = () => secStep(-1);
   document.getElementById("rsnext").onclick = () => secStep(1);
-  // (in the side list: the sections, to go to one)
-  const rs = document.getElementById("rsecs"),
+  // (in the side list, a click on its title: the sections, to go to one)
+  const rs = document.getElementById("rtitle"),
         rp = document.getElementById("rsecpop");
   rs.onclick = e => {
     e.stopPropagation();
@@ -1499,10 +1500,21 @@ function jumpWidth() {
       };
       return r;
     }));
+    // (placed in the window under the title, out of the side list, whose
+    // scroll would cut it when it is short; in the window)
+    const r = rs.getBoundingClientRect();
     rp.hidden = false;
+    rp.style.top = (r.bottom + 4) + "px";
+    rp.style.left = Math.max(4, Math.min(r.left, window.innerWidth
+                                          - rp.offsetWidth - 8)) + "px";
   };
   document.addEventListener("click", e => {
     if (!e.target.closest("#rsecpop")) rp.hidden = true;
+  });
+  // (its place under the title lost once the page or the list scrolls)
+  window.addEventListener("scroll", () => { rp.hidden = true; });
+  document.getElementById("rail").addEventListener("scroll", () => {
+    rp.hidden = true;
   });
   document.getElementById("rclose").onclick = () => railShow(false);
   document.getElementById("ropen").onclick = () =>

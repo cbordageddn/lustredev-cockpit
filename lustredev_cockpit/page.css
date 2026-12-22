@@ -695,13 +695,12 @@ details.rbox .kv > .lbl { width: 5.5em; font-weight: 600; color: #57606a; }
 .bar .snav:disabled { color: #d0d7de; cursor: default; }
 #rail .rtw { position: relative; display: inline-flex; align-items: center;
   gap: 2px; min-width: 0; }
-#rail #rsecs, #rail .rhd .rsnav { border: none; background: none;
+#rail .rhd .rsnav { border: none; background: none;
   padding: 0 4px; color: #57606a; cursor: pointer; }
 #rail .rhd .rsnav { font-size: 16px; line-height: 1; }
 #rail .rhd .rsnav:disabled { color: #d0d7de; cursor: default; }
 #rail .rhd .rsnav:hover:not(:disabled) { color: #0969da; }
-#rail #rsecs:hover { color: #0969da; }
-#rsecpop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30;
+#rsecpop { position: fixed; z-index: 30; max-height: 70vh; overflow: auto;
   background: #fff; border: 1px solid #d0d7de; border-radius: 8px;
   box-shadow: 0 8px 24px rgba(140,149,159,.3); padding: 4px 0;
   min-width: 230px; text-transform: none; letter-spacing: 0;
@@ -765,8 +764,8 @@ details.rbox .kv > .lbl { width: 5.5em; font-weight: 600; color: #57606a; }
   background: #fff;
   border: 1px solid #d8dee4; border-radius: 8px; z-index: 4;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .06); font-size: 13px; }
-#rail #rtitle.rgo { cursor: pointer; }
-#rail #rtitle.rgo:hover { text-decoration: underline; }
+#rail #rtitle { cursor: pointer; }
+#rail #rtitle:hover { color: #0969da; }
 #rail .rhd { position: sticky; top: 0; background: #fff; display: flex;
   justify-content: space-between; align-items: center;
   padding: 7px 8px 5px 12px; font-size: 12px; font-weight: 700;
@@ -1081,3 +1080,9 @@ dialog.beta button { float: right; padding: 4px 14px; border-radius: 6px;
 /* A starred ticket in the lists of tickets: a star for its dot */
 .rstar { display: inline-block; width: 8px; flex: none; font-size: 12px;
   line-height: 8px; text-align: center; }
+/* The rail's header: its next-section button at its right end, in the
+   same place from a section to another */
+#rail .rtw { flex: 1; }
+#rail #rsnext { margin-left: auto; }
+#rail #rtitle { overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; min-width: 0; }
