@@ -1044,3 +1044,6 @@ dialog.beta button { float: right; padding: 4px 14px; border-radius: 6px;
 .cmbi { background: #2da44e; } .cmbd { background: #cf222e; }
 .cmst { font-weight: 700; width: 12px; } .cmstA { color: #1a7f37; }
 .cmstM { color: #9a6700; } .cmstD { color: #cf222e; } .cmstR { color: #0969da; }
+/* A ticket woken from a snooze: by what */
+.line.wkline { background: #fff8c5; border-left: 3px solid #bf8700;
+  border-radius: 6px; padding: 4px 8px; margin: 4px 0; color: #1f2328; }

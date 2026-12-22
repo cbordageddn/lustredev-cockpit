@@ -219,6 +219,7 @@ def report_text(rep, ignored, ignored_tickets, handled=None):
     rep.ignored = set(ignored)
     rep.ignored_tickets = ignored_dict(ignored_tickets)
     rep.woken = []
+    rep.woken_by = {}
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         rep.report()
@@ -323,6 +324,11 @@ def serve(o):
                         for k in cache["rep"].woken:
                             ignored_tickets.data.pop(k, None)
                         ignored_tickets.save()
+                    # (and what woke each, said on it until I act on it)
+                    ws = cache["rep"].woken_store
+                    with ws.lock:
+                        ws.data.update(cache["rep"].woken_by)
+                        ws.save()
                 cache["page"] = text_to_html(cache["text"], title,
                                              o.ticket,
                                              rep=cache["rep"]).encode()

@@ -34,6 +34,30 @@ class SectionsMixin:
                 f"snoozed until something new (after "
                 f"{self.fmt(ig.get('mark', 0))})")
 
+    def wake_cause(self, key, mark):
+        """What woke the snoozed ticket KEY (snoozed at MARK): the first
+        thing after it, on the ticket or on one of its changes to review or
+        tracked, or its patches not backported: {ts, by}"""
+        t = self.tickets.get(key)
+        cands = [(e.ts, ("JIRA " if e.type == "jira" else "") + e.text)
+                 for e in (t.events if t else []) if e.ts > mark]
+        # (their events: of a change to review, then of a tracked one)
+        items = ([(c, evs) for _, c, _, evs in self.review_items]
+                 + [(c, evs) for _, c, evs, _ in self.tracked_items])
+        for c, evs in items:
+            if subject_key(c["subject"]) == key:
+                cands += [(ts, f"{c['num']} {text}")
+                          for ts, text in evs if ts > mark]
+        cands += [(x[0], f"patch not backported: {x[2]}")
+                  for x in self.backport_items
+                  if subject_key(x[2]) == key and x[0] > mark]
+        if not cands:
+            return {"ts": mark, "by": "something new"}
+        ts, text = min(cands)
+        if len(text) > 100:
+            text = text[:100] + "..."
+        return {"ts": ts, "by": f"{text} ({self.fmt(ts)})"}
+
     def newest_of(self, key):
         """The epoch of the newest event of a ticket, or of its changes to
         review or tracked"""
@@ -245,11 +269,15 @@ class SectionsMixin:
             # considered again when it has something new
             ig = None if report else self.ignored_tickets.get(key)
             how = ""
+            # (its newest as when snoozed: its changes to review and
+            # tracked too, something new on one waking it with them)
             if ig:
-                newest = max((e.ts for e in t.events), default=0)
-                how = self.ignored_how(key, newest)
+                how = self.ignored_how(key, self.newest_of(key))
                 if not how:
                     self.woken.append(key)
+                    self.woken_by[key] = self.wake_cause(
+                        key, ig.get("mark", 0))
+                    self.woken_info[key] = self.woken_by[key]
 
             def put(dest, origin, *item):
                 """The section of the ticket in DEST, or in the ignored
@@ -544,6 +572,13 @@ class SectionsMixin:
             # Waiting for the changes of other tickets: it needs my action
             # when one is missing, or when all are merged (to be resolved)
             head = self.ticket_infos(key)
+            # Woken from a snooze: by what, until I acted on it since (or
+            # marked it handled)
+            wk = self.woken_info.get(key)
+            if (wk and not how and wk["ts"] > mark
+                    and not any(e.ts > wk["ts"] and self.by_me(e)
+                                for e in t.events)):
+                head.append(("Woken", f"by {wk['by']}"))
             if report:
                 head.append(("Period", self.period_outcome(period)))
                 head.append(("Recap", self.period_recap(t, period)))

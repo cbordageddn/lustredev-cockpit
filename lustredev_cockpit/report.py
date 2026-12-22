@@ -109,8 +109,12 @@ class Report(RenderMixin, LocalMixin, GerritMixin, JiraMixin, SectionsMixin):
         # The tickets ignored on the web page
         self.ignored_store = Store("ignored-tickets.json", {})
         self.ignored_tickets = ignored_dict(self.ignored_store.data)
-        # The snoozed tickets woken up by something new
+        # The snoozed tickets woken up by something new; what woke each
+        # ({key: {ts, by}}: of this gathering, and kept from before)
         self.woken = []
+        self.woken_by = {}
+        self.woken_store = Store("woken.json", {})
+        self.woken_info = dict(self.woken_store.data)
         # The notes of the tickets: [{text, date, red}], a red one putting
         # the ticket in "Need my action"
         self.notes = notes_lists(Store("notes.json", {}).data)
@@ -941,6 +945,8 @@ class Report(RenderMixin, LocalMixin, GerritMixin, JiraMixin, SectionsMixin):
                 data.pop(k, None)
             self.ignored_store.data = data
             self.ignored_store.save()
+            self.woken_store.data.update(self.woken_by)
+            self.woken_store.save()
 
     def author_of(self, e):
         """The author of an event (None for the local ones, mine)"""

@@ -3501,6 +3501,8 @@ function dress() {
     if (chips.childNodes.length) sum.append(chips);
     // Its reason in a box; what it waits for in another
     lines.forEach(l => {
+      // (woken from a snooze: by what, in a box of its own)
+      if (/^\s*Woken:/.test(l.textContent)) l.classList.add("wkline");
       if (/^\s*Reason:/.test(l.textContent)) l.classList.add("rbox");
       else if (/^\s*(Blocked|Waits for):/.test(l.textContent))
         l.classList.add("rbox", "block");

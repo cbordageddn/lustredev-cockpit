@@ -217,5 +217,55 @@ class WaitsForBackports(unittest.TestCase):
         self.assertIn("Need my action", w)
 
 
+class SnoozeWakes(unittest.TestCase):
+    """LU-1, of mine, snoozed; its change 100 tracked (a component)"""
+
+    def where(self, change_ago):
+        r = report()
+        ticket(r, "LU-1", owned=True)
+        r.add_event("LU-1", r.now - 3 * HOUR, "jira",
+                    "Bob: comment: a question", "Bob")
+        r.ignored_tickets = {"LU-1": {"mode": "snooze",
+                                      "mark": r.now - 2 * HOUR}}
+        c = {"num": NUM, "subject": "LU-1 lnet: a change", "owner": "Bob",
+             "branch": "master", "url": "https://r/c/+/100",
+             "status": "NEW"}
+        r.change_subject[NUM] = c["subject"]
+        r.change_branch[NUM] = "master"
+        r.tracked_items = [(r.now - change_ago, c,
+                            [(r.now - change_ago, "Chris: comment ps2")],
+                            ("component lnet",))]
+        self.r = r
+        s = self.s = sections(r)
+        return [sec for sec, keys in s.items() if "LU-1" in keys]
+
+    def test_nothing_new(self):
+        self.assertEqual(self.where(3 * HOUR), ["Ignored"])
+
+    def test_new_on_its_change(self):
+        self.assertNotIn("Ignored", self.where(HOUR))
+
+    def test_said_why(self):
+        """Woken: by what, kept for the next gatherings, until I act"""
+        secs = self.where(HOUR)
+        woken = [x for sec in secs for x in self.s[sec]["LU-1"]
+                 if x.startswith("Woken:")]
+        self.assertEqual(len(woken), 1, woken)
+        self.assertIn("100 Chris: comment ps2", woken[0])
+        self.assertIn("LU-1", self.r.woken_by)
+        # (gathered again: no longer snoozed, said all the same)
+        r = self.r
+        r.ignored_tickets = {}
+        r.woken, r.woken_by = [], {}
+        s = sections(r)
+        self.assertTrue(any(x.startswith("Woken:") for sec in s
+                            for x in s[sec].get("LU-1", [])))
+        # (then answered by me: no longer said)
+        r.add_event("LU-1", r.now - 60, "jira", f"{ME}: comment: seen", ME)
+        s = sections(r)
+        self.assertFalse(any(x.startswith("Woken:") for sec in s
+                             for x in s[sec].get("LU-1", [])))
+
+
 if __name__ == "__main__":
     unittest.main()

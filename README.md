@@ -261,7 +261,9 @@ last activity on them, in sections:
   the others). A component brings your changes too. The sources are each
   fetched on their own, the filters applied in the page. A tracked entry
   in none of them is not shown.
-- **Ignored**: tickets muted or snoozed.
+- **Ignored**: tickets muted or snoozed. A snoozed ticket comes back with
+  something new on it, or on one of its changes to review or tracked; a
+  "Woken:" line then says by what, until you act on it.
 
 ## The web page (the default)
 
@@ -421,6 +423,7 @@ In `~/.cache/lustredev-cockpit/`, written from the web page:
 | `notes.json` | The notes on the tickets |
 | `ignored.json` | The events ignored |
 | `ignored-tickets.json` | The tickets muted or snoozed |
+| `woken.json` | What woke each snoozed ticket that came back |
 | `backports.json` | What tickets wait for, set by hand |
 | `patchset-diffs.json` | The files a change changed between two of its patch sets, by Gerrit |
 | `mergeable.json` | Whether Gerrit can submit a change based on an old patch set of a merged one, by its commit |
