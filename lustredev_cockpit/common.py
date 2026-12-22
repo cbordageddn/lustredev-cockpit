@@ -205,6 +205,20 @@ def votes_of(text):
                        m.group(1))] if m else []
 
 
+# The beta warning: in the terminal at each start, on the web page until
+# discarded
+BETA_CONSOLE = (
+    "Warning: lustredev-cockpit is beta software. It can miss a ticket or a\n"
+    "change that needs you, or list it in the wrong section. Do not rely on"
+    " it\nalone: check your tickets and changes in JIRA and Gerrit yourself"
+    " too.")
+BETA_TEXT = (
+    "lustredev-cockpit is still in beta. It can miss a ticket or a change "
+    "that needs you, or show it in the wrong section. Do not rely on it "
+    "alone: check your tickets and changes in JIRA and Gerrit yourself "
+    "too.")
+
+
 def warn(msg):
     print(f"warning: {msg}", file=sys.stderr)
 

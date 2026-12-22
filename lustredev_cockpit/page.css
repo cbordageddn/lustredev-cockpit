@@ -888,6 +888,13 @@ a.rchip:hover { background: #f6f8fa; }
 .morebtn:hover { text-decoration: underline; }
 dialog { border: 1px solid #d0d7de; border-radius: 8px;
           box-shadow: 0 8px 24px rgba(0, 0, 0, .15); }
+/* The beta warning */
+dialog.beta { max-width: 520px; border-left: 4px solid #bf8700;
+  padding: 16px 20px; }
+dialog.beta p { margin: 0 0 14px; line-height: 1.5; }
+dialog.beta button { float: right; padding: 4px 14px; border-radius: 6px;
+  border: 1px solid #1a7f37; background: #1f883d; color: #fff;
+  font-weight: 600; cursor: pointer; }
 /* The sections of a ticket: one under the other with dividers */
 .l1 > details.sect { margin: 10px 0 0 0; border: none; border-radius: 0;
   overflow: visible; background: none; }

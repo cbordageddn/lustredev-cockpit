@@ -3615,6 +3615,28 @@ function recapTable(rp) {
   rp.classList.add("rechid");
   rp.after(t);
 }
+// The beta warning, until discarded (in this browser)
+function betaShow() {
+  const KEY = "beta-warning-discarded";
+  if (localStorage.getItem(KEY) || !PCONF.beta) return;
+  const dlg = document.createElement("dialog");
+  dlg.className = "beta";
+  const p = document.createElement("p");
+  p.textContent = "\u26a0 " + PCONF.beta;
+  const ok = document.createElement("button");
+  ok.textContent = "I understand";
+  ok.onclick = () => {
+    localStorage.setItem(KEY, String(Date.now()));
+    dlg.close();
+    dlg.remove();
+  };
+  // (Escape closes it for now: shown again next time)
+  dlg.onclose = () => dlg.remove();
+  dlg.append(p, ok);
+  document.body.append(dlg);
+  dlg.showModal();
+  ok.focus();
+}
 // Initials of a NAME, for its avatar ("AI" for the AI review)
 function initials(name) {
   if (/\bAI\b/.test(name)) return "AI";
@@ -6274,4 +6296,4 @@ function refresh(url) {
 // The ticket or change acted on last (not kept in place by reload)
 let ACTED = null;
 fetch("/state").then(r => r.json()).then(s => { STATE = s; })
-  .catch(() => {}).finally(() => { setup(); hashRestore(); });
+  .catch(() => {}).finally(() => { setup(); hashRestore(); betaShow(); });

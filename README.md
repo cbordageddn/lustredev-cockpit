@@ -306,6 +306,8 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
 - **Write a note** on a ticket. A red note puts it in "Need my action".
 - **Ignore an event**: click a red event to ignore it, or to consider it
   again. You can also mute or snooze a whole ticket.
+- **Beta warning**: printed at each start, and shown on the web page at
+  the first visit until you click "I understand" (in that browser).
 - **Mark a ticket as handled**: its events until then ask nothing.
 - **Set what a ticket waits for**: other tickets, maybe on some branches.
 - **Track** a ticket, a change, or the open changes of a component.

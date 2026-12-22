@@ -7,7 +7,7 @@ import re
 import time
 from urllib.parse import quote
 
-from .common import (ANSI_RE, TICKET_RE,
+from .common import (ANSI_RE, BETA_TEXT, TICKET_RE,
                      backport_branches, subject_key)
 
 # --- Web page ---
@@ -245,7 +245,8 @@ def text_to_html(text, title, ticket=None, section=None, report=None,
                                            if rep else []),
             "backport_branches": backport_branches(rep.o) if rep else [],
             "urgent_whys": rep.urgent_whys if rep else [],
-            "commits": rep.commit_note if rep else {}}
+            "commits": rep.commit_note if rep else {},
+            "beta": BETA_TEXT}
     return PAGE.format(title=html.escape(title), css=PAGE_CSS, js=PAGE_JS,
                        conf=json.dumps(conf).replace("</", "<\\/"),
                        when=f'<span class="gen" data-ts="{int(time.time())}">'

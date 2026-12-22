@@ -4,7 +4,7 @@ import locale
 import os
 import sys
 
-from .common import CONFIG_FILE, warn
+from .common import BETA_CONSOLE, CONFIG_FILE, warn
 from .options import parse_args
 from .report import Report
 from .server import serve
@@ -14,6 +14,7 @@ from .tools import HAVE_TOOLS
 def main():
     locale.setlocale(locale.LC_ALL, "")
     o = parse_args()
+    print(BETA_CONSOLE, file=sys.stderr, flush=True)
     if (o.use_jira or o.use_gerrit) and not HAVE_TOOLS:
         warn("the jira_tool and gerrit_cli packages are not available, "
              "-J -G implied")
