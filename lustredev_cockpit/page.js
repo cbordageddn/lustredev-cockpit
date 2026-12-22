@@ -1430,7 +1430,7 @@ function sumText0(s) {
     n.classList.contains("tbtn") || n.classList.contains("nflag") ||
     n.classList.contains("cpbtn") || n.classList.contains("rbtn") ||
     n.classList.contains("sbtn") || n.classList.contains("chips") ||
-    n.classList.contains("actbtn") ||
+    n.classList.contains("actbtn") || n.classList.contains("cmbtn") ||
     n.classList.contains("sortby") || n.classList.contains("tchip") ||
     n.classList.contains("creason") ||
     n.classList.contains("sline") || n.classList.contains("fdate"))))
@@ -3847,6 +3847,17 @@ function panels() {
       a.dataset.n = (a.href.match(/\/(\d+)\/?$/) || [])[1] || "";
       // (buttons copying its number and its URL; their glyphs in CSS, out
       // of the summary's text)
+      // (and one showing its commit: its message and its files)
+      const cm = document.createElement("button");
+      cm.className = "cmbtn";
+      cm.textContent = "Commit";
+      cm.title = "Show the commit message and the files of "
+        + a.dataset.n;
+      cm.onclick = e => {
+        e.preventDefault(); e.stopPropagation();
+        commitDialog(a.dataset.n);
+      };
+      a.after(cm);
       [["ccpu", a.href, "Copy " + a.href],
        ["ccpn", a.dataset.n, "Copy " + a.dataset.n]]
         .forEach(([cls, text, title]) => {
@@ -5078,7 +5089,22 @@ function titleChips() {
       tl.target = "_blank";
       tl.title = "Open " + cn + " on Gerrit";
     }
-    if (!u) return;
+    // (a change's card: its commit, in a window, after its other chips)
+    const commit = () => {
+      if (!tl || !chg) return;
+      const cm = mk("Commit", "#", "Show the commit message and the files "
+                    + "of " + cn);
+      cm.removeAttribute("target");
+      cm.onclick = e => {
+        e.preventDefault(); e.stopPropagation(); commitDialog(cn);
+      };
+      const last = [...s.querySelectorAll(":scope > .tchip")].pop();
+      const at = s.querySelector(":scope > button, :scope > .nflag");
+      if (last) last.after(cm);
+      else if (at) at.before(cm);
+      else s.append(cm);
+    };
+    if (!u) { commit(); return; }
     if (l) l.classList.add("hid");
     // (right after the title, before its buttons; the title going to
     // what the card is: a change's to it on Gerrit, its ticket to JIRA by
@@ -5113,6 +5139,7 @@ function titleChips() {
       };
       c.after(ds);
     }
+    commit();
   });
   document.querySelectorAll("details.l1 details").forEach(p => {
     const s = p.querySelector(":scope > summary");
@@ -5181,6 +5208,85 @@ function jiraHtml(t) {
       return m ? "<pre>" + esc(m[2].replace(/^\n|\n$/g, "")) + "</pre>"
         : '<div class="jtext">' + inline(p) + "</div>";
     }).join("");
+}
+// The commit of the change N in a window (asked to Gerrit): its message
+// and its files, each in a tab
+function commitDialog(n) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "jdlg cmdlg";
+  const head = document.createElement("div");
+  head.className = "jhead";
+  const t = document.createElement("span");
+  t.className = "jwho";
+  t.textContent = n + " \u00b7 " + ((CHANGES[n] || [])[0] || "");
+  const x = button("\u00d7", "Close", () => dlg.close());
+  x.className = "jx";
+  head.append(t, x);
+  const tabs = document.createElement("div");
+  tabs.className = "cmtabs";
+  const body = document.createElement("div");
+  body.className = "jbody";
+  body.textContent = "\u2026";
+  dlg.append(head, tabs, body);
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  document.body.append(dlg);
+  dlg.showModal();
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  fetch("/commit?change=" + encodeURIComponent(n))
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(c => {
+      // The message: its subject, then the rest as written
+      const lines = c.message.replace(/\n+$/, "").split("\n");
+      const msg = el("div", "cmmsg");
+      msg.append(el("div", "cmsubj", lines[0]),
+                 el("pre", "", lines.slice(1).join("\n")
+                    .replace(/^\n+/, "")));
+      // The files: status, path (its name in bold), +/- and a bar
+      const fs = Object.entries(c.files);
+      const top = Math.max(1, ...fs.map(([, v]) => v[0] + v[1]));
+      const files = el("div", "cmfiles");
+      const ins = fs.reduce((s, [, v]) => s + v[0], 0);
+      const del = fs.reduce((s, [, v]) => s + v[1], 0);
+      const fh = el("div", "cmfh", fs.length + " files ");
+      fh.append(el("span", "cmins", "+" + ins), " ",
+                el("span", "cmdel", "\u2212" + del));
+      files.append(fh);
+      fs.forEach(([f, [i, d, st]]) => {
+        const r = el("div", "cmf");
+        const at = f.lastIndexOf("/") + 1;
+        const p = el("span", "cmpath", f.slice(0, at));
+        p.append(el("b", "", f.slice(at)));
+        p.title = f;
+        const bar = el("span", "cmbar");
+        const bi = el("span", "cmbi"), bd = el("span", "cmbd");
+        bi.style.width = Math.round(60 * i / top) + "px";
+        bd.style.width = Math.round(60 * d / top) + "px";
+        bar.append(bi, bd);
+        const cnt = el("span", "cmn");
+        cnt.append(el("span", "cmins", "+" + i), " ",
+                   el("span", "cmdel", "\u2212" + d));
+        r.append(el("span", "cmst cmst" + st, st), p, cnt, bar);
+        files.append(r);
+      });
+      const show = (which, b) => {
+        tabs.querySelectorAll("button").forEach(x =>
+          x.classList.toggle("sel", x === b));
+        body.replaceChildren(which);
+      };
+      const bm = button("Message", "The commit message", () => show(msg, bm));
+      const bf = button("Files (" + fs.length + ")", "The files it changes",
+                        () => show(files, bf));
+      tabs.append(bm, bf, el("span", "cmps", "patch set " + c.patch_set
+                                + " \u00b7 Gerrit"));
+      show(msg, bm);
+    })
+    .catch(() => { body.textContent = "Gerrit did not answer."; });
 }
 // A JIRA text, whole, in a window: a comment (by its ticket K and DATE),
 // else the ticket's description (asked to JIRA)

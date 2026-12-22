@@ -266,5 +266,35 @@ class WaitedBy(unittest.TestCase):
         self.assertEqual(infos["Waited by"], "EX-2 (b2_16), EX-3")
 
 
+class Commit(unittest.TestCase):
+    def test_current_patch_set(self):
+        from lustredev_cockpit.server import change_commit
+        asked = []
+
+        def get(url):
+            asked.append(url)
+            return {"subject": "LU-1 lnet: fix", "branch": "master",
+                    "current_revision": "b",
+                    "revisions": {
+                        "a": {"_number": 1, "commit": {"message": "old"}},
+                        "b": {"_number": 2,
+                              "commit": {"message": "LU-1 lnet: fix\n"},
+                              "files": {"/COMMIT_MSG": {},
+                                        "lnet/a.c": {"lines_inserted": 3,
+                                                     "lines_deleted": 1},
+                                        "lnet/b.h": {"status": "A",
+                                                     "lines_inserted": 9}}}}}
+        rep = types.SimpleNamespace(gerrit=lambda: types.SimpleNamespace(
+            rest=types.SimpleNamespace(get=get)))
+        c = change_commit(rep, "100")
+        self.assertEqual(len(asked), 1)
+        self.assertEqual(c["patch_set"], 2)
+        self.assertEqual(c["message"], "LU-1 lnet: fix\n")
+        self.assertEqual(c["files"], {"lnet/a.c": [3, 1, "M"],
+                                      "lnet/b.h": [9, 0, "A"]})
+        with self.assertRaises(ValueError):
+            change_commit(rep, "100 OR x")
+
+
 if __name__ == "__main__":
     unittest.main()

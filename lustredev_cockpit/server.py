@@ -101,6 +101,24 @@ def change_unresolved(rep, num):
     return {"threads": out}
 
 
+def change_commit(rep, num):
+    """The commit of the current patch set of a change: its message and its
+    files ({path: [lines inserted, deleted, status]}), from Gerrit"""
+    num = int(num)
+    ch = rep.gerrit().rest.get(
+        f"/changes/{num}?o=CURRENT_REVISION&o=CURRENT_COMMIT"
+        "&o=CURRENT_FILES") or {}
+    rev = (ch.get("revisions") or {}).get(ch.get("current_revision"), {})
+    return {"num": num, "subject": ch.get("subject", ""),
+            "branch": ch.get("branch", ""),
+            "patch_set": rev.get("_number"),
+            "message": (rev.get("commit") or {}).get("message", ""),
+            "files": {f: [v.get("lines_inserted", 0),
+                          v.get("lines_deleted", 0), v.get("status", "M")]
+                      for f, v in sorted((rev.get("files") or {}).items())
+                      if f != "/COMMIT_MSG"}}
+
+
 def change_comments(rep, num, date, author):
     """The message of a change by AUTHOR (me when none) shown at DATE (local,
     to the minute), with the inline comments published with it (each with
@@ -623,6 +641,17 @@ def serve(o):
                              and k in r.report_texts), None)
                 self.send_json({"found": text is not None,
                                 "text": text or ""})
+                return
+            if url.path == "/commit":
+                q = parse_qs(url.query)
+                try:
+                    self.send_json(change_commit(any_rep(),
+                                                 q["change"][0]))
+                except (KeyError, ValueError):
+                    self.send_error(400)
+                except Exception as e:
+                    warn(f"cannot get the commit: {e}")
+                    self.send_error(502)
                 return
             if url.path == "/comments":
                 q = parse_qs(url.query)

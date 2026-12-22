@@ -1013,3 +1013,34 @@ dialog.beta button { float: right; padding: 4px 14px; border-radius: 6px;
 .rgrp.rlist .rcomma { display: none; }
 .rgrp .rdim { color: #8c959f; font-weight: 400; }
 .rgrp .rtxt.rnone { white-space: nowrap; }
+/* The commit of a change: its button, and its window */
+.cmbtn { border: 1px solid #d0d7de; border-radius: 6px; background: #f6f8fa;
+  padding: 0 7px; font-size: 11.5px; color: #24292f; cursor: pointer;
+  margin-left: 4px; }
+.cmbtn:hover { background: #ddf4ff; border-color: #54aeff; }
+.cmtabs { display: flex; align-items: baseline; gap: 4px; padding: 4px 14px 0;
+  border-bottom: 1px solid #d8dee4; }
+.cmtabs button { border: none; background: none; padding: 4px 6px 5px;
+  font: inherit; font-size: 13px; color: #57606a; cursor: pointer;
+  border-bottom: 2px solid transparent; }
+.cmtabs button.sel { color: #1f2328; font-weight: 600;
+  border-bottom-color: #fd8c73; }
+.cmtabs .cmps { margin-left: auto; color: #8c959f; font-size: 12px; }
+.cmdlg .jbody { padding: 10px 16px 14px; }
+.cmmsg .cmsubj { font-weight: 700; margin-bottom: 6px; }
+.cmmsg pre { font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin: 0; white-space: pre-wrap; background: none; border: none;
+  padding: 0; }
+.cmfh { font-weight: 600; margin-bottom: 4px; }
+.cmf { display: flex; align-items: baseline; gap: 8px; padding: 1px 0;
+  font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.cmpath { flex: 1; min-width: 0; color: #57606a; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.cmpath b { color: #1f2328; }
+.cmn { width: 90px; text-align: right; }
+.cmins { color: #1a7f37; } .cmdel { color: #cf222e; }
+.cmbar { display: inline-flex; width: 60px; height: 8px; background: #eaeef2;
+  border-radius: 2px; overflow: hidden; align-self: center; }
+.cmbi { background: #2da44e; } .cmbd { background: #cf222e; }
+.cmst { font-weight: 700; width: 12px; } .cmstA { color: #1a7f37; }
+.cmstM { color: #9a6700; } .cmstD { color: #cf222e; } .cmstR { color: #0969da; }
