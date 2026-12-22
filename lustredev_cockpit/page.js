@@ -4540,9 +4540,18 @@ function setup() {
   });
   document.querySelectorAll(".tbtn:not(.bbtn)").forEach(b => {
     const k = b.dataset.key, on = !(k in itk);
-    const send = mode => post("/ignore-ticket",
-                              {key: k, ignored: on, mode: mode})
+    // (ignored as MODE, or considered again: undone from the message
+    // after it, back to how it was)
+    const was = (itk[k] || {}).mode;
+    const ign = (ignored, mode) => post("/ignore-ticket",
+                                        {key: k, ignored, mode})
       .then(r => { STATE.ignored_tickets = r.ignored_tickets; reload(); });
+    const send = mode => {
+      UNDO = on ? {what: mode === "snooze" ? "Snoozed" : "Muted",
+                   f: () => ign(false, "")}
+        : {what: "Considered again", f: () => ign(true, was)};
+      return ign(on, mode);
+    };
     const click = f => e => {
       e.preventDefault(); e.stopPropagation(); f();
     };
@@ -4553,8 +4562,13 @@ function setup() {
     h.textContent = hd ? "↺✓" : "✓";
     h.title = hd ? "No longer handled: its events ask something again"
       : "Handled: its events until now ask nothing of me (new ones will)";
-    h.onclick = click(() => post("/handled", {key: k, handled: !hd})
-      .then(r => { STATE.handled = r.handled; reload(); }));
+    const handled = v => post("/handled", {key: k, handled: v})
+      .then(r => { STATE.handled = r.handled; reload(); });
+    h.onclick = click(() => {
+      UNDO = {what: hd ? "No longer handled" : "Marked as handled",
+              f: () => handled(hd)};
+      return handled(!hd);
+    });
     b.before(h);
     if (!on) {
       b.textContent = "\u21ba";
@@ -4568,12 +4582,11 @@ function setup() {
       o.title = muted
         ? "Snooze " + k + " instead: ignored until something new happens"
         : "Mute " + k + " instead: ignored for good, until considered again";
-      o.onclick = click(() => post("/ignore-ticket",
-                                   {key: k, ignored: true,
-                                    mode: muted ? "snooze" : "mute"})
-        .then(r => {
-          STATE.ignored_tickets = r.ignored_tickets; reload();
-        }));
+      o.onclick = click(() => {
+        UNDO = {what: muted ? "Snoozed instead" : "Muted instead",
+                f: () => ign(true, muted ? "mute" : "snooze")};
+        return ign(true, muted ? "snooze" : "mute");
+      });
       b.after(o);
       return;
     }
@@ -6153,10 +6166,12 @@ function placesOf(k) {
 }
 // After an action of mine on K moved it (its sections BEFORE, now AFTER):
 // where it is now, in the corner (not one of the background updates)
-function actedShow(k, before, after) {
+// UNDO ({what, f}): what it was, and how to undo it (a Cancel button)
+function actedShow(k, before, after, undo) {
   const was = Object.keys(before), now = Object.keys(after);
   document.getElementById("acted")?.remove();
-  if (was.join("\u0001") === now.join("\u0001")) return;
+  const same = was.join("\u0001") === now.join("\u0001");
+  if (same && !undo) return;
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -6166,7 +6181,8 @@ function actedShow(k, before, after) {
   const box = el("div");
   box.id = "acted";
   const h = el("div", "ah");
-  h.append(el("span", "", "After your action: " + k));
+  h.append(el("span", "", (undo ? undo.what : "After your action") + ": "
+              + k));
   const x = el("button", "ax", "\u00d7");
   x.title = "Close";
   x.onclick = () => box.remove();
@@ -6174,7 +6190,9 @@ function actedShow(k, before, after) {
   const w = el("div", "aw");
   const gone = was.filter(s => !now.includes(s));
   const come = now.filter(s => !was.includes(s));
-  if (!now.length) w.append("No longer listed on this page (was in ",
+  if (same) w.append(now.length ? "Still in " : "Not listed on this page",
+                     ...(now.length ? [el("b", "", now.join(", "))] : []));
+  else if (!now.length) w.append("No longer listed on this page (was in ",
                             el("b", "", was.join(", ")), ")");
   else {
     if (gone.length) w.append(el("b", "", gone.join(", ")), " \u2192 ");
@@ -6192,6 +6210,15 @@ function actedShow(k, before, after) {
     if (!come.length) w.append(el("b", "", now.join(", ")));
   }
   box.append(h, w);
+  if (undo) {
+    const c = el("button", "acancel", "Cancel");
+    c.title = "Undo it: " + k + " as it was before";
+    c.onclick = () => {
+      c.disabled = true; c.textContent = "Cancelling\u2026";
+      undo.f();
+    };
+    box.append(c);
+  }
   corner().prepend(box);
 }
 // GOTO ({k, sec}): the entry of key K (in the section SEC if there) shown
@@ -6213,6 +6240,8 @@ function reload(url, isRefresh, goto) {
   };
   // (the one acted on: where it was, to say where it went)
   const actedKey = ACTED, wasAt = ACTED ? placesOf(ACTED) : null;
+  const undo = UNDO;
+  UNDO = null;
   const shown = [...document.querySelectorAll("details.l1")].filter(d =>
     d.offsetParent !== null && d.getBoundingClientRect().bottom > 0
     && !acted(d));
@@ -6245,7 +6274,7 @@ function reload(url, isRefresh, goto) {
     if (w && v) v.innerHTML = w.innerHTML;
     IN_REFRESH = !!isRefresh;
     try { setup(); } finally { IN_REFRESH = false; }
-    if (actedKey) actedShow(actedKey, wasAt, placesOf(actedKey));
+    if (actedKey) actedShow(actedKey, wasAt, placesOf(actedKey), undo);
     const cards = new Map();
     document.querySelectorAll("details.l1").forEach(d => {
       if (d.offsetParent === null) return;
@@ -6295,5 +6324,8 @@ function refresh(url) {
 }
 // The ticket or change acted on last (not kept in place by reload)
 let ACTED = null;
+// How to undo the action of mine reloading the page ({what, f}), offered
+// in the message after it
+let UNDO = null;
 fetch("/state").then(r => r.json()).then(s => { STATE = s; })
   .catch(() => {}).finally(() => { setup(); hashRestore(); betaShow(); });

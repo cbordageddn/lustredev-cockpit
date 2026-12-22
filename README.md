@@ -295,6 +295,8 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   it moved its ticket, a box in the corner, above that of the background
   updates, says where it went ("Need my action → Waiting for an
   answer/review", or no longer listed), the new section a link to it.
+  After a snooze, a mute, "consider again" or "handled" (moved or not),
+  its **Cancel** undoes it.
 - **Background updates**: the page stays as it is; a box in the corner
   says what changed (new, moved, other reason, new activity, gone), each
   entry with a link to its card as shown and a ↻ that reloads the page
