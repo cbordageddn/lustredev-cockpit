@@ -1518,7 +1518,9 @@ function flushCollapsed() {
 // that need my action"
 let STATE = {notes: {}, ignored: []};
 function post(path, data) {
-  ACTED = data && data.key ? String(data.key) : null;
+  // (an action on a ticket: it; not one on none, as the folded parts
+  // saved, which would forget the ticket of an action under way)
+  if (data && data.key) ACTED = String(data.key);
   // (a slow answer: the report is made again)
   let shown = false;
   const t = setTimeout(() => { shown = true; busy(true); }, 400);
@@ -4708,8 +4710,11 @@ function setup() {
       .then(r => { STATE.ignored_tickets = r.ignored_tickets; reload(); });
     const send = mode => {
       UNDO = on ? {what: mode === "snooze" ? "Snoozed" : "Muted",
+                   cancel: mode,
                    f: () => ign(false, "")}
-        : {what: "Considered again", f: () => ign(true, was)};
+        : {what: "Considered again",
+           cancel: "consider again",
+           f: () => ign(true, was)};
       return ign(on, mode);
     };
     const click = f => e => {
@@ -4726,6 +4731,7 @@ function setup() {
       .then(r => { STATE.handled = r.handled; reload(); });
     h.onclick = click(() => {
       UNDO = {what: hd ? "No longer handled" : "Marked as handled",
+              cancel: hd ? "not handled" : "handled",
               f: () => handled(hd)};
       return handled(!hd);
     });
@@ -4763,6 +4769,7 @@ function setup() {
         : "Mute " + k + " instead: ignored for good, until considered again";
       o.onclick = click(() => {
         UNDO = {what: muted ? "Snoozed instead" : "Muted instead",
+                cancel: muted ? "snooze instead" : "mute instead",
                 f: () => ign(true, muted ? "mute" : "snooze")};
         return ign(true, muted ? "snooze" : "mute");
       });
@@ -6305,12 +6312,24 @@ function backportDialog(b, k, r) {
     + "for the ticket itself):";
   const list = document.createElement("datalist");
   list.id = "wcands";
-  cands.forEach(c => {
-    const opt = document.createElement("option");
-    opt.value = c.ticket;
-    opt.label = c.ticket + (c.title ? " - " + c.title : "");
-    list.append(opt);
-  });
+  // (the suggestions: those not in a row yet, in the list and as buttons)
+  const used = () => new Set([...dlg.querySelectorAll(".wrow input[list]")]
+    .map(i => i.value.trim()).filter(t => t));
+  const offered = () => {
+    const u = used();
+    list.replaceChildren(...cands.filter(c => !u.has(c.ticket)).map(c => {
+      const opt = document.createElement("option");
+      opt.value = c.ticket;
+      opt.label = c.ticket + (c.title ? " - " + c.title : "");
+      return opt;
+    }));
+    dlg.querySelectorAll(".wnamed .wn").forEach(s => {
+      s.hidden = u.has(s.dataset.t);
+    });
+    const nm = dlg.querySelector(".wnamed");
+    if (nm && nm.dataset.done)
+      nm.hidden = ![...nm.querySelectorAll(".wn")].some(s => !s.hidden);
+  };
   const rows = document.createElement("div");
   const branchesOf = t => {
     const c = cands.find(c => c.ticket === t);
@@ -6335,18 +6354,69 @@ function backportDialog(b, k, r) {
         boxes.append(l);
       });
     };
-    input.onchange = () => {
-      const c = cands.find(c => c.ticket === input.value.trim());
-      fill(c ? c.checked : []);
+    // (as typed or picked, not once the field is left: a box clicked
+    // then would be replaced under the click; those checked stay, a
+    // ticket of the guesses adding its own)
+    let shown = "";
+    input.oninput = () => {
+      offered();
+      const t = input.value.trim();
+      const c = cands.find(c => c.ticket === t);
+      const list = branchesOf(t).join(",");
+      if (!c && list === shown) return;
+      fill([...boxes.querySelectorAll("input:checked")].map(x => x.value)
+        .concat(c ? c.checked : []));
+      shown = list;
     };
     fill(w ? w.branches : []);
-    const del = button("\u2715", "Remove this ticket", () => row.remove());
+    shown = branchesOf(input.value.trim()).join(",");
+    const del = button("\u2715", "Remove this ticket", () => {
+      row.remove(); offered();
+    });
     row.append(input, " ", boxes, del);
     rows.append(row);
   };
   (r && r.length ? r : [null]).forEach(addRow);
   const add = button("+ add a ticket", "Wait for another ticket",
                      () => addRow(null));
+  // The tickets named in its description and comments (a backport job
+  // naming the ticket to backport): offered too, each a button filling an
+  // empty row (else a new one)
+  const named = document.createElement("p");
+  named.className = "wnamed";
+  named.textContent = "Looking for the tickets named in " + k + "\u2026";
+  fetch("/mentioned?ticket=" + encodeURIComponent(k)).then(x => x.json())
+    .then(x => {
+      const ts = (x.tickets || []).filter(c => c.ticket !== k);
+      named.replaceChildren();
+      if (!ts.length) {
+        named.textContent = "No other ticket named in " + k + ".";
+        return;
+      }
+      named.append("Named in " + k + ": ");
+      ts.forEach(c => {
+        if (!cands.some(o => o.ticket === c.ticket)) cands.push(c);
+        const sp = document.createElement("span");
+        sp.className = "wn"; sp.dataset.t = c.ticket;
+        const nb = button(c.ticket, c.title || c.ticket, e => {
+          e.preventDefault();
+          const used = [...rows.querySelectorAll("input[list]")];
+          if (used.some(i => i.value.trim() === c.ticket)) return;
+          let i = used.find(i => !i.value.trim());
+          if (!i) {
+            addRow(null);
+            i = [...rows.querySelectorAll("input[list]")].pop();
+          }
+          i.value = c.ticket;
+          i.dispatchEvent(new Event("input"));
+        });
+        nb.className = "wnb";
+        sp.append(nb, c.title ? " " + c.title + "  " : "  ");
+        named.append(sp);
+      });
+      named.dataset.done = "1";
+      offered();
+    }).catch(() => { named.textContent = ""; });
   const ok = document.createElement("button");
   const no = document.createElement("button");
   ok.textContent = "Save"; no.textContent = "Cancel";
@@ -6358,15 +6428,49 @@ function backportDialog(b, k, r) {
       branches: [...row.querySelectorAll("input[type=checkbox]:checked")]
         .map(c => c.value)})).filter(w => w.of);
     close();
-    b.textContent = "\ud83d\udd17 saving, the report is made "
-      + "again...";
-    post("/backport", {key: k, waits: waits}).then(() => reload());
+    // (the ticket followed: at the same height in the window, in its
+    // section if still there, else where it moved)
+    const save = (w, bt) => {
+      const card = bt && bt.isConnected ? bt.closest("details.l1")
+        : [...document.querySelectorAll("#content details.l1")].find(d =>
+          d.querySelector(":scope > .note")?.dataset.key === k
+          && d.offsetParent !== null && d.style.display !== "none");
+      const at = card && card.getBoundingClientRect().top;
+      const sec = card && card.closest("details.l0");
+      if (bt) bt.textContent = "\ud83d\udd17 saving, the report is made "
+        + "again...";
+      return post("/backport", {key: k, waits: w}).then(() => reload(
+        undefined, false, card ? {k: entryKey(card), sec: sfName(sec),
+                                  top: at} : undefined));
+    };
+    // (said in the message after it, undone there: back to how it was)
+    const said = ws => k + " waits for " + (ws.length ? ws.map(w => w.of
+      + (w.branches.length ? " (" + w.branches.join(", ") + ")" : ""))
+      .join(", ") : "nothing");
+    const before = (r || []).map(w => ({of: w.of,
+                                        branches: [...w.branches]}));
+    // (SET just saved, said, its Cancel saving BACK; cancelled: said too,
+    // and that cancelled in turn)
+    const undo = (back, set) => ({head: said(set),
+                                  cancel: "wait for " + said(set)
+                                    .slice((k + " waits for ").length),
+                                  f: () => {
+      UNDO = undo(set, back);
+      return save(back, null);
+    }});
+    UNDO = undo(before, waits);
+    save(waits, b);
   };
   const bar = document.createElement("p");
   bar.append(ok, " ", no);
-  dlg.append(p, list, rows, add, bar);
+  dlg.append(p, list, rows, add, named, bar);
+  offered();
   document.body.append(dlg);
+  // (the focus on the dialog, not on a ticket's field: its list of
+  // suggestions shown only once the field is clicked or typed in)
+  dlg.tabIndex = -1;
   dlg.showModal();
+  dlg.focus();
 }
 // The page made again by the server (the tickets may change of section),
 // keeping what is collapsed and what is seen where it is: the first entry
@@ -6420,8 +6524,8 @@ function actedShow(k, before, after, undo) {
   const box = el("div");
   box.id = "acted";
   const h = el("div", "ah");
-  h.append(el("span", "", (undo ? undo.what : "After your action") + ": "
-              + k));
+  h.append(el("span", "", undo && undo.head ? undo.head
+              : (undo ? undo.what : "After your action") + ": " + k));
   const x = el("button", "ax", "\u00d7");
   x.title = "Close";
   x.onclick = () => box.remove();
@@ -6450,7 +6554,8 @@ function actedShow(k, before, after, undo) {
   }
   box.append(h, w);
   if (undo) {
-    const c = el("button", "acancel", "Cancel");
+    const c = el("button", "acancel", undo.cancel ? "Cancel " + undo.cancel
+                 : "Cancel");
     c.title = "Undo it: " + k + " as it was before";
     c.onclick = () => {
       c.disabled = true; c.textContent = "Cancelling\u2026";
@@ -6528,7 +6633,17 @@ function reload(url, isRefresh, goto) {
     const gc = goto && [...document.querySelectorAll("#content details.l1")]
       .filter(d => entryKey(d) === goto.k && d.style.display !== "none")
       .sort((x, y) => (secOf(y) === goto.sec) - (secOf(x) === goto.sec))[0];
-    if (gc) { ACTED = null; showTicket(gc); return; }
+    if (gc) {
+      ACTED = null;
+      // (at a height asked: kept there, else at the top)
+      if (goto.top !== undefined) {
+        for (let x = gc.parentElement?.closest("details"); x;
+             x = x.parentElement.closest("details")) x.open = true;
+        gc.scrollIntoView({block: "start"});
+        keepAt(gc, Math.max(goto.top, 60));
+      } else showTicket(gc);
+      return;
+    }
     // (the card in place of the one gone: at the top, under the bar)
     if (same) keepAt(b, top);
     else if (b) landOn(b, "start", false, false);

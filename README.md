@@ -222,8 +222,9 @@ last activity on them, in sections:
 - **Waiting for an answer/review**: you spoke last, or a change waits for
   review, build or tests.
 - **Waiting for other tickets**: blocked by JIRA links or open sub-tasks,
-  or set by hand to wait for the changes of other tickets on some branches;
-  unless someone is to be answered (on JIRA or on a change): then it is in
+  or set by hand to wait for the changes of other tickets on some branches
+  while one of them is in review (nothing pushed, or all merged: Need my
+  action); unless someone is to be answered (on JIRA or on a change): then it is in
   Need my action, with what blocks it.
 - **Not backported**: your patches merged on master and missing on one of
   the backport branches, plus those of the components followed. Each
@@ -308,8 +309,9 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   it moved its ticket, a box in the corner, above that of the background
   updates, says where it went ("Need my action → Waiting for an
   answer/review", or no longer listed), the new section a link to it.
-  After a snooze, a mute, "consider again" or "handled" (moved or not),
-  its **Cancel** undoes it.
+  After a snooze, a mute, "consider again", "handled" or setting what a
+  ticket waits for (moved or not), it says what was done, and its
+  **Cancel** undoes it.
 - **Background updates**: the page stays as it is; a box in the corner
   says what changed (new, moved, other reason, new activity, gone), each
   entry with a link to its card as shown and a ↻ that reloads the page
@@ -327,6 +329,10 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   ticket marked has a green "handled" button in its header and a green
   line saying since when, each removing the mark.
 - **Set what a ticket waits for**: other tickets, maybe on some branches.
+  The dialog suggests the tickets linked in JIRA, those sharing a
+  worktree, and those named in its description and comments (a backport
+  job naming the ticket to backport), the last as buttons filling a row;
+  those already in a row are no longer suggested.
 - **Track** a ticket, a change, or the open changes of a component.
 - **Not backported**: add a component to follow, and filter by branch
   and by why each patch is listed (yours, or its component).

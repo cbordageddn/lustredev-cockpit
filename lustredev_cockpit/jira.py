@@ -878,24 +878,59 @@ class JiraMixin:
                      if t1 == key and TICKET_RE.match(k2)]
             cands += [k2 for k2, t2 in self.tickets.items()
                       if TICKET_RE.match(k2) and set(t.dirs) & set(t2.dirs)]
-            out = []
-            for k2 in dict.fromkeys(cands):
-                if k2 == key:
-                    continue
-                t2 = self.tickets.get(k2)
-                types = {e.type for e in t2.events} if t2 else set()
-                types |= {typ for typ, _ in t2.gerrit_links} if t2 else set()
-                branches = sorted({ty.split("-", 1)[1] for ty in types
-                                   if "-" in ty and ty.split("-")[0]
-                                   in ("git", "gerrit")})
-                checked = sorted({ty[4:] for ty in types
-                                  if ty.startswith("git-")
-                                  and ty != "git-master"})
-                out.append({"ticket": k2,
-                            "title": self.jira_summary.get(k2, "")[3:],
-                            "branches": branches, "checked": checked})
+            out = [self.guess_of(k2) for k2 in dict.fromkeys(cands)
+                   if k2 != key]
             if out:
                 self.backport_guesses[key] = out
+
+    def guess_of(self, k2, title=""):
+        """A ticket K2 a ticket may wait for, as guessed: {"ticket",
+        "title", "branches" (where it has changes or commits), "checked"
+        (the branches but master of its commits)}"""
+        t2 = self.tickets.get(k2)
+        types = {e.type for e in t2.events} if t2 else set()
+        types |= {typ for typ, _ in t2.gerrit_links} if t2 else set()
+        branches = sorted({ty.split("-", 1)[1] for ty in types
+                           if "-" in ty and ty.split("-")[0]
+                           in ("git", "gerrit")})
+        checked = sorted({ty[4:] for ty in types
+                          if ty.startswith("git-") and ty != "git-master"})
+        return {"ticket": k2,
+                "title": self.jira_summary.get(k2, "")[3:] or title,
+                "branches": branches, "checked": checked}
+
+    def mentioned_tickets(self, key):
+        """The tickets named in the description and the comments of the
+        ticket KEY (a backport job naming the ticket to backport, say), as
+        guesses of what it waits for, those JIRA knows only, in the order
+        they are first named"""
+        ctx = click.Context(click.Command("lustredev-cockpit"), obj={})
+        c = cached_jira(get_client(ctx, issue_key=key), self.fallback)
+        f = c.get_issue(key, fields=["description", "comment"]).get(
+            "fields") or {}
+
+        def text(x):
+            return _adf_to_text(x) if isinstance(x, dict) else (x or "")
+        texts = [text(f.get("description"))] + [
+            text(cm.get("body"))
+            for cm in (f.get("comment") or {}).get("comments") or []]
+        keys = [k for k in dict.fromkeys(re.findall(
+            r"(?<![\w-])([A-Z][A-Z0-9]+-[1-9][0-9]*)(?![\w-])",
+            "\n".join(texts))) if k != key and TICKET_RE.match(k)][:20]
+
+        def known(k):
+            if k in self.jira_summary:
+                return k, ""
+            try:
+                cc = cached_jira(get_client(ctx, issue_key=k), self.fallback)
+                got = cc.get_issue(k, fields=["summary"])
+                return k, (got.get("fields") or {}).get("summary", "")
+            except Exception:
+                return k, None
+        with ThreadPoolExecutor(WORKERS) as pool:
+            found = list(pool.map(known, keys))
+        return [self.guess_of(k, title) for k, title in found
+                if title is not None]
 
     def do_links(self):
         # The backport states needed, all of them at once

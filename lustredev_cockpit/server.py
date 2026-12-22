@@ -593,6 +593,18 @@ def serve(o):
                 except Exception as e:
                     self.send_json({"ok": False, "error": str(e)})
                 return
+            if url.path == "/mentioned":
+                # The tickets named in a ticket's description and comments
+                k = (parse_qs(url.query).get("ticket") or [""])[0]
+                if not TICKET_RE.match(k) or "rep" not in cache:
+                    self.send_error(400)
+                    return
+                try:
+                    self.send_json({"tickets":
+                                    cache["rep"].mentioned_tickets(k)})
+                except Exception as e:
+                    self.send_json({"tickets": [], "error": str(e)})
+                return
             if url.path == "/jira-description":
                 k = (parse_qs(url.query).get("ticket") or [""])[0]
                 if not TICKET_RE.match(k) or "rep" not in cache:
@@ -835,9 +847,8 @@ def serve(o):
                         get(rerender=True)
                     self.send_json({"ok": True})
                 elif path == "/backport":
-                    # The changes of the other ticket are to be gathered:
-                    # the report is made again
-                    # The rows: a ticket and its branches each
+                    # What a ticket waits for (the rows: a ticket and its
+                    # branches each)
                     waits = [{"of": str(w.get("of", "")).strip(),
                               "branches": [str(b) for b in
                                            w.get("branches") or []]}
@@ -850,7 +861,18 @@ def serve(o):
                         else:
                             backports.data.pop(key, None)
                         backports.save()
-                    get(refresh=True)
+                    # (nothing asked for nothing or for what it was before,
+                    # else its ticket gathered again, not all)
+                    if "rep" in cache:
+                        with glock, lock:
+                            asked = cache["rep"].set_waits(key, waits)
+                        print(f"{time.strftime('%H:%M:%S')} {key}: waits "
+                              "for set" + (", gathered again" if asked
+                                           else ""), file=sys.stderr,
+                              flush=True)
+                        get(rerender=True)
+                    else:
+                        get(refresh=True)
                     self.send_json({"ok": True})
                 elif path == "/track":
                     # A ticket or a change (its number or URL) no longer

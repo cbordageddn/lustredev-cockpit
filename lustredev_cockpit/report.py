@@ -156,6 +156,9 @@ class Report(RenderMixin, LocalMixin, GerritMixin, JiraMixin, SectionsMixin):
         self.tracked_sections = []
         self.backport_of = backport_lists(Store("backports.json", {}).data)
         self.backport_state_of = {}
+        # What tickets waited for before, by ticket and setting: (their
+        # state, links and blockers), put back without asking anything
+        self.waits_kept = {}
         self.backport_guesses = {}
         self.repos = {}
         # The title of each group of activity: the subject of each patch, by
@@ -744,6 +747,50 @@ class Report(RenderMixin, LocalMixin, GerritMixin, JiraMixin, SectionsMixin):
             self.tracked_items = []
             self.do_tracked_sections()
         self.save_caches()
+
+    def set_waits(self, key, waits):
+        """What the ticket KEY waits for set to WAITS ([{of, branches}]):
+        nothing asked when that is nothing, or what it was set to before
+        (its data kept then, as a Cancel puts it back), else the ticket
+        gathered again; whether anything was asked"""
+        def canon(ws):
+            return repr(sorted((w["of"], tuple(sorted(w["branches"])))
+                               for w in ws))
+        t = self.tickets.get(key)
+
+        def part():
+            """What it is made of now: its state of the branches, its
+            "waits for" links and blockers"""
+            return (dict(self.backport_state_of.get(key) or {}),
+                    [x for x in self.jira_links_raw
+                     if x[0] == key and x[4] == "waits for"],
+                    [x for x in (t.linked if t else [])
+                     if x[0] == "waits for"],
+                    [x for x in (t.blockers if t else [])
+                     if x[2] == "waits for"])
+        kept = self.waits_kept.setdefault(key, {})
+        kept[canon(self.backport_of.get(key, []))] = part()
+        if waits:
+            self.backport_of[key] = waits
+        else:
+            self.backport_of.pop(key, None)
+        known = kept.get(canon(waits))
+        if waits and not known:
+            self.refresh_ticket(key)
+            return True
+        # (the former ones out, those known back)
+        state, raw, linked, blockers = known or ({}, [], [], [])
+        self.backport_state_of.pop(key, None)
+        if state:
+            self.backport_state_of[key] = state
+        self.jira_links_raw = [x for x in self.jira_links_raw
+                               if not (x[0] == key and x[4] == "waits for")]
+        self.jira_links_raw += raw
+        if t:
+            t.linked = [x for x in t.linked if x[0] != "waits for"] + linked
+            t.blockers = [x for x in t.blockers
+                          if x[2] != "waits for"] + blockers
+        return False
 
     def refresh_ticket(self, key):
         """The data of the ticket KEY gathered again, fresh (not from the

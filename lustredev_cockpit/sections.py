@@ -549,6 +549,9 @@ class SectionsMixin:
                 head.append(("Recap", self.period_recap(t, period)))
             bst = self.backport_state_of.get(key)
             states = []
+            # (the changes waited for still in review: blocked by them)
+            in_review = [f"{of} on {b}" for of, st in (bst or {}).items()
+                         for b, v in st.items() if v == "open"]
             if bst:
                 words = {"merged": self.color("32", "merged"),
                          "open": "in review",
@@ -658,13 +661,15 @@ class SectionsMixin:
                      + [("Tracked", f"{whys} [{key}]"),
                         ("Last", self.fmt(latest) if latest else "")],
                      links, events, hl, ign=ign))
-            if (t.blockers or later) and not forced:
+            if (t.blockers or later or in_review) and not forced:
                 by = ", ".join(
                     [f"{rel} {k}" + (f" [{st}]" if st else "")
                      for k, st, rel in t.blockers]
                     + [f"waits for {k} [{self.jira_status.get(k, '?')}]"
                        for k in sorted(later)
-                       if k not in {b[0] for b in t.blockers}])
+                       if k not in {b[0] for b in t.blockers}]
+                    + ([f"waits for {', '.join(in_review)} [in review]"]
+                       if in_review else []))
                 # (but someone to answer, on JIRA or on a change: it needs
                 # my action, blocked all the same)
                 if not any(r.startswith("new comment on ") for r in reasons):

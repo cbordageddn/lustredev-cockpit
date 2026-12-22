@@ -176,5 +176,46 @@ class Rules(unittest.TestCase):
         self.need("sub-tasks done: to resolve")
 
 
+class WaitsForBackports(unittest.TestCase):
+    """GCP-1, of mine, waits for LU-2 on b_es7_0 (set by hand); I spoke
+    last on it"""
+
+    def setUp(self):
+        self.r = report()
+        ticket(self.r, "GCP-1", owned=True, status="In Progress")
+        self.r.add_event("GCP-1", self.r.now - HOUR, "jira",
+                         f"{ME}: comment: backport in review", ME)
+
+    def where(self, state, comment=False):
+        self.r.backport_state_of = {"GCP-1": {"LU-2": {"b_es7_0": state}}}
+        if comment:
+            self.r.add_event("GCP-1", self.r.now - 60, "jira",
+                             "Bob: comment: is it in?", "Bob")
+        s = sections(self.r)
+        return {sec: keys["GCP-1"] for sec, keys in s.items()
+                if "GCP-1" in keys}
+
+    def test_in_review(self):
+        w = self.where("open")
+        self.assertEqual(list(w), ["Waiting for other tickets"])
+        self.assertIn("Blocked: waits for LU-2 on b_es7_0 [in review]",
+                      [" ".join(x.split()) for x in
+                       w["Waiting for other tickets"]])
+
+    def test_nothing_pushed(self):
+        w = self.where("missing")
+        self.assertTrue(any("nothing pushed" in x
+                            for x in w.get("Need my action", [])), w)
+
+    def test_all_merged(self):
+        w = self.where("merged")
+        self.assertTrue(any("to resolve" in x
+                            for x in w.get("Need my action", [])), w)
+
+    def test_in_review_with_a_comment(self):
+        w = self.where("open", comment=True)
+        self.assertIn("Need my action", w)
+
+
 if __name__ == "__main__":
     unittest.main()
