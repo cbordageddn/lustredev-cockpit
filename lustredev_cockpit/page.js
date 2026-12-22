@@ -1907,6 +1907,8 @@ function replyBar(line, num, target) {
     ta.rows = 3; ta.value = localStorage.getItem(dk) || "";
     ta.oninput = () => localStorage.setItem(dk, ta.value);
     ta.onclick = e => e.stopPropagation();
+    ta.placeholder = "@ to mention someone";
+    setTimeout(() => gerritMentions(ta));
     const res = document.createElement("label");
     const cb = document.createElement("input");
     cb.type = "checkbox"; cb.checked = !!target;
@@ -4184,7 +4186,15 @@ function panels() {
     });
     if (lim !== undefined && tk)
       mb("Show less", "Back to the last events only", () => setLimit(null));
-    if (bbar.childNodes.length) { d.append(bbar); return; }
+    // (a change: a comment of mine posted on it, after these)
+    const cn = a?.dataset.n;
+    const comment = () => {
+      if (!cn) return;
+      mb("\ud83d\udcac Comment\u2026", "Post a comment on " + cn
+         + " on Gerrit", () => commentDialog(cn, d.closest("details.l1")
+           ?.querySelector(":scope > .note")?.dataset.key || ""));
+    };
+    if (bbar.childNodes.length) { comment(); d.append(bbar); return; }
     // The last events shown, the others on demand (a red or new one always)
     const keep = 4;
     const extra = lines.slice(keep).filter(l => !l.querySelector(".redev")
@@ -4204,8 +4214,10 @@ function panels() {
         });
         b.textContent = on ? "Show " + extra.length + " more" : "Show less";
       };
-      d.append(b);
+      bbar.append(b);
     }
+    comment();
+    if (bbar.childNodes.length) d.append(bbar);
   });
 }
 // The characters A to B of the text of EL in a span of class CLS (across
@@ -5779,6 +5791,75 @@ function newComment(k) {
   dlg.showModal();
   commentComposer(box, k, {close: () => dlg.close()});
 }
+// The people mentioned in a Gerrit comment written in TA: completed after
+// "@" from those Gerrit finds (inserted as @<email>, as Gerrit does)
+function gerritMentions(ta) {
+  const ac = document.createElement("div");
+  ac.className = "cmpac"; ac.hidden = true;
+  (ta.closest("dialog") || document.body).append(ac);
+  let items = [], sel = 0, timer = null, at = null;
+  const close = () => { ac.hidden = true; items = []; };
+  const pick = i => {
+    const p = items[i];
+    if (!p || at === null) return;
+    const before = ta.value.slice(0, at);
+    const after = ta.value.slice(ta.selectionStart);
+    ta.value = before + "@" + p.email + " " + after;
+    const pos = before.length + p.email.length + 2;
+    ta.setSelectionRange(pos, pos);
+    close();
+    ta.dispatchEvent(new Event("input"));
+    ta.focus();
+  };
+  const show = () => {
+    ac.replaceChildren(...items.map((p, i) => {
+      const d = document.createElement("div");
+      d.className = "cmpi" + (i === sel ? " on" : "");
+      const r = document.createElement("span");
+      r.className = "rev"; r.textContent = p.name || p.email;
+      r.dataset.ini = initials(p.name || p.email);
+      r.style.setProperty("--av", avColor(p.name || p.email));
+      const e = document.createElement("span");
+      e.className = "cmpe"; e.textContent = p.email;
+      d.append(r, " ", e);
+      d.onmousedown = ev => { ev.preventDefault(); pick(i); };
+      return d;
+    }));
+    ac.hidden = !items.length;
+    if (!ac.hidden) {
+      const r = ta.getBoundingClientRect();
+      ac.style.left = (r.left + 8) + "px";
+      const h = ac.offsetHeight;
+      ac.style.top = (r.bottom + h + 8 < window.innerHeight
+                      ? r.bottom + 4 : Math.max(8, r.top - h - 4)) + "px";
+    }
+  };
+  ta.addEventListener("input", () => {
+    const upto = ta.value.slice(0, ta.selectionStart);
+    const m = upto.match(/(^|\s)@([^\s@]{2,})$/);
+    clearTimeout(timer);
+    if (!m) { close(); return; }
+    at = upto.length - m[2].length - 1;
+    timer = setTimeout(() => fetch("/gerrit-people?q="
+      + encodeURIComponent(m[2])).then(r => r.json()).then(r => {
+        items = r.people || []; sel = 0; show();
+      }).catch(close), 200);
+  });
+  ta.addEventListener("keydown", e => {
+    if (ac.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      sel = (sel + (e.key === "ArrowDown" ? 1 : items.length - 1))
+        % items.length;
+      show();
+    } else if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault(); pick(sel);
+    } else if (e.key === "Escape") {
+      e.preventDefault(); e.stopPropagation(); close();
+    }
+  });
+  ta.addEventListener("blur", () => setTimeout(close, 150));
+}
 // The writing of a comment on the ticket K in BOX: its text (kept as a
 // draft in the browser), the people it mentions completed after "@", who
 // may see it, a preview; posted when asked (O: parent, mention, close)
@@ -6571,6 +6652,51 @@ function reviewerAdder(num, key) {
 // The message pinging the reviewers of the change NUM (of the ticket KEY),
 // those who voted DONE said apart: edited, then posted on Gerrit (a
 // resolved comment) or not
+// A comment of mine on the change NUM (of the ticket KEY), on Gerrit:
+// written, resolved unless asked, then posted or cancelled
+function commentDialog(num, key) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "pingdlg";
+  const h = document.createElement("p");
+  h.textContent = "Comment on " + num + " on Gerrit"
+    + (CHANGES[num] ? " (" + CHANGES[num][0] + ")" : "") + ":";
+  const ta = document.createElement("textarea");
+  ta.rows = 6; ta.cols = 70;
+  ta.placeholder = "Comment (@ to mention someone)";
+  const ul = document.createElement("label");
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  ul.append(cb, " Unresolved (asks for an answer)");
+  const err = document.createElement("span");
+  err.className = "cmperr";
+  const ok = document.createElement("button");
+  ok.className = "trmain"; ok.textContent = "Post";
+  const no = document.createElement("button");
+  no.textContent = "Cancel";
+  const close = () => { dlg.close(); dlg.remove(); };
+  no.onclick = close;
+  ok.onclick = () => {
+    if (!ta.value.trim()) { err.textContent = "Nothing to post."; return; }
+    ok.disabled = true; err.textContent = "Posting\u2026";
+    post("/gerrit-reply", {key, change: num, message: ta.value,
+                           resolved: !cb.checked}).then(r => {
+      if (!r.ok) {
+        ok.disabled = false; err.textContent = "Not posted: " + r.error;
+        return;
+      }
+      close();
+      COMPARE = true;
+      reload();
+    }).catch(() => { ok.disabled = false; err.textContent = ""; });
+  };
+  const bar = document.createElement("p");
+  bar.append(ok, " ", no, " ", err);
+  dlg.append(h, ta, document.createElement("br"), ul, bar);
+  document.body.append(dlg);
+  dlg.showModal();
+  ta.focus();
+  gerritMentions(ta);
+}
 function pingDialog(num, key, done) {
   const dlg = document.createElement("dialog");
   dlg.className = "pingdlg";
@@ -6607,7 +6733,7 @@ function pingDialog(num, key, done) {
   document.body.append(dlg);
   dlg.showModal();
   ta.focus();
-  ta.setSelectionRange(ta.value.length, ta.value.length);
+  ta.setSelectionRange(ta.value.length, ta.value.length);  gerritMentions(ta);
 }
 // The reviewers' lines of the open changes: a "+" adding one (in the
 // branches of a ticket, and on a change's card)

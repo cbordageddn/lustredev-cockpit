@@ -522,6 +522,25 @@ def serve(o):
                                 if kind else 0),
                     "expected": expected})
                 return
+            if url.path == "/gerrit-people":
+                # The people Gerrit finds for what is typed after "@" in a
+                # comment (its mentions: @<email>), active accounts
+                text = ((parse_qs(url.query).get("q") or [""])[0]).strip()
+                if not text or "rep" not in cache:
+                    self.send_json({"people": []})
+                    return
+                rest = cache["rep"].gerrit().rest
+                rest = getattr(rest, "_rest", rest)
+                try:
+                    got = rest.get(f"/accounts/?suggest&q={quote(text)}"
+                                   "&n=10") or []
+                except Exception as e:
+                    self.send_json({"people": [], "error": str(e)})
+                    return
+                self.send_json({"people": [
+                    {"name": a.get("name", ""), "email": a["email"]}
+                    for a in got if a.get("email")]})
+                return
             if url.path == "/reviewer-suggest":
                 # The people Gerrit suggests as reviewers of a change, for
                 # what is typed (not kept: asked each time)

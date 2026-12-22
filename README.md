@@ -293,6 +293,11 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   type, the people Gerrit suggests for that change; Enter or a click
   picks one, and its **Add** button adds it on Gerrit. A "reviewer to
   add" reason opens that field when clicked.
+- **Comment on a change**: **💬 Comment…** under the events of each change
+  (Git/Gerrit tab, beside "Show all") posts a comment of yours on Gerrit,
+  resolved unless "Unresolved" is checked. In it, as in a reply and in
+  Ping…, "@" then a few letters completes a person from Gerrit
+  (inserted as @<email>, a mention Gerrit notifies).
 - **Ping the reviewers**: **Ping…** after the reviewers of an open change
   of your tickets, when one has not voted yet, opens a box with the
   message "ping (except <those who voted>)", to edit, then **Post** (a
