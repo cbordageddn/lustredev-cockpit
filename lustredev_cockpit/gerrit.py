@@ -171,14 +171,19 @@ class GerritMixin:
 
     def change_links(self):
         """The changes known, for the page: {num: [subject, url, branch,
-        Change-Id, Maloo's results, author, [uploaders]]}"""
+        Change-Id, Maloo's results, author, [uploaders], why tracked ("" if
+        it is not)]}"""
         cids = {re.sub(r"^.*/\+/(\d+)/?$", r"\1", u): cid
                 for (cid, _), urls in self.cid_urls.items() for u in urls}
+        tracked = {c["num"]: ", ".join(dict.fromkeys(
+            self.tracked_why(h, c["num"]) for h in hows))
+            for _, c, _, hows in getattr(self, "tracked_items", [])}
         return {n: [s, self.change_url.get(n, ""),
                     self.change_branch.get(n, ""), cids.get(n, ""),
                     self.maloo_results(n),
                     (self.change_people.get(n) or ("",))[0] or "",
-                    self.change_uploaders.get(n, [])]
+                    self.change_uploaders.get(n, []),
+                    tracked.get(n, "")]
                 for n, s in self.change_subject.items()}
 
     def change_fields(self, ch):

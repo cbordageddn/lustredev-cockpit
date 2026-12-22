@@ -405,6 +405,8 @@ const bgMinutes = () => {
   return v === undefined ? 10 : +v;
 };
 let BGBASE = null, BGTS = 0, BGNOW = null, BGLAST = Date.now();
+// (the changes of the page gathered by the check: what a gone one is now)
+let BGCH = null;
 let BGBUSY = false, BGOPEN = false;
 // What each entry of a page not dressed yet (ROOT: the document, or one
 // fetched) is, by its key: its sections (the tracked ones by my sections,
@@ -438,14 +440,24 @@ function rawSnapshot(root) {
   });
   return out;
 }
-// What changed between two of them: [{k, kind, title, sec, from, last}]
+// An entry gone from the sections shown, when its change is still tracked
+// (by a source no section of mine takes), as said by CH (the changes of
+// the page compared): "now only tracked (component lnet)", else ""
+function goneNote(k, ch) {
+  const n = (k.match(/(?:^change:| )(\d+)$/) || [])[1];
+  const why = n && ((ch || {})[n] || [])[7];
+  return why ? "now only tracked (" + why + ")" : "";
+}
+// What changed between two of them: [{k, kind, title, sec, from, last,
+// was (its last before)}]
 // (kind: new, moved, reason, activity, gone)
 function rawChanges(a, b) {
   const rows = [];
   new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => {
     const x = a[k], y = b[k];
     const r = {k, title: (y || x).title, sec: (y || x).sec.join(", "),
-               from: x ? x.sec.join(", ") : "", last: y ? y.last : ""};
+               from: x ? x.sec.join(", ") : "", last: y ? y.last : "",
+               was: x ? x.last : ""};
     if (!x) r.kind = "new";
     else if (!y) r.kind = "gone";
     else if (r.from !== r.sec) r.kind = "moved";
@@ -516,15 +528,36 @@ function bgShow(checking) {
   box.append(h);
   if (BGOPEN) {
     const list = el("div", "blist");
+    // (each group of an entry by the sections it is in, gone from for
+    // one gone; the entries of each in the order of the page)
     const groups = [["new", r => "New in " + r.sec], ["moved", () => "Moved"],
-                    ["reason", () => "Other reason"],
-                    ["activity", () => "New activity"],
-                    ["gone", () => "Gone"]];
+                    ["reason", r => "Other reason in " + r.sec],
+                    ["activity", r => "New activity in " + r.sec],
+                    ["gone", r => "Gone from " + r.sec]];
+    const order = [...document.querySelectorAll("#content details.l0")]
+      .map(d => sfName(d));
+    const rank = s => {
+      const i = order.indexOf(s.split(", ")[0]);
+      return i < 0 ? order.length : i;
+    };
     const seen = new Set();
     groups.forEach(([kind, head]) => rows.filter(r => r.kind === kind)
+      .sort((x, y) => rank(x.sec) - rank(y.sec)
+            || x.sec.localeCompare(y.sec))
       .forEach(r => {
         const g = head(r);
-        if (!seen.has(g)) { seen.add(g); list.append(el("div", "bgrp", g)); }
+        if (!seen.has(g)) {
+          seen.add(g);
+          const gh = el("div", "bgrp");
+          // (its section's colour, as on the page)
+          if (kind !== "moved") {
+            const dot = el("span", "rdot");
+            dot.style.background = secColor(r.sec.split(", ")[0]);
+            gh.append(dot);
+          }
+          gh.append(g);
+          list.append(gh);
+        }
         const it = el("div", "bit");
         // (on the page shown: its card, else a new one, shown once
         // reloaded)
@@ -554,7 +587,8 @@ function bgShow(checking) {
           + r.k.replace("change:", "");
         go.onclick = e => {
           e.preventDefault(); e.stopPropagation();
-          box.remove(); BGNOW = null; COMPARE = false;
+          // (what it found: in What changed, once reloaded)
+          box.remove(); BGNOW = null; COMPARE = true;
           reload(undefined, false,
                  {k: r.k, sec: r.sec.split(", ")[0]});
         };
@@ -562,18 +596,25 @@ function bgShow(checking) {
         const t = r.title.startsWith(tk) ? r.title.slice(tk.length)
           : r.title;
         if (kind !== "gone") it.append(go);
-        it.append(a, el("span", "bw", kind === "moved"
-          ? r.from + " \u2192 " + r.sec
+        const bw = el("span", "bw", kind === "moved" ? undefined
           : kind === "activity" ? r.last + " \u00b7 " + t.replace(/^\s*-?\s*/, "")
-          : t.replace(/^\s*-?\s*/, "")));
+          : t.replace(/^\s*-?\s*/, ""));
+        if (kind === "moved") bw.append(secMove(r.from, r.sec));
+        const gn = kind === "gone" && goneNote(r.k, BGCH);
+        if (gn) bw.append(el("span", "bgone", " \u00b7 " + gn));
+        if (kind === "activity")
+          bw.title = "Last activity: " + (r.was || "none") + " \u2192 "
+            + r.last;
+        it.append(a, bw);
         list.append(it);
       }));
     box.append(list);
   }
   const foot = el("div", "bfoot");
   const rl = button("\u21bb Reload", "Show the page as gathered now (the "
-                    + "same ticket kept at the top)", () => {
-    box.remove(); BGNOW = null; COMPARE = false; reload();
+                    + "same ticket kept at the top), what changed in "
+                    + "What changed", () => {
+    box.remove(); BGNOW = null; COMPARE = true; reload();
   });
   rl.className = "tfsave";
   foot.append(rl);
@@ -621,6 +662,9 @@ function bgCheck() {
     .then(r => r.text()).then(t => {
     const doc = new DOMParser().parseFromString(t, "text/html");
     BGNOW = rawSnapshot(doc);
+    try {
+      BGCH = JSON.parse(doc.getElementById("cmeta").textContent);
+    } catch (e) { BGCH = null; }
   }).catch(() => {}).finally(() => {
     BGBUSY = false;
     bgShow();
@@ -797,6 +841,45 @@ function secColor(name) {
     : /^Waiting for others\b/.test(name) ? "#54aeff"
     : /^Waiting for other tickets/.test(name) ? "#d4a72c"
     : /^To review/.test(name) ? "#8250df" : "#8c959f";
+}
+// A move of a ticket from the sections FROM to TO ("A, B"): all of them
+// in the order of the page, each in its colour: those left struck and
+// faded, those entered after a + in bold, those kept plain
+function secMove(from, to) {
+  const order = [...document.querySelectorAll("#content details.l0")]
+    .map(d => sumText(d.querySelector(":scope > summary"))
+      .replace(/^# /, ""));
+  const rank = s => {
+    const i = order.indexOf(s);
+    return i < 0 ? order.length : i;
+  };
+  const a = from ? from.split(", ") : [], b = to ? to.split(", ") : [];
+  const out = document.createElement("span");
+  out.className = "smove";
+  [...new Set([...a, ...b])].sort((x, y) => rank(x) - rank(y))
+    .forEach(s => {
+      const e = document.createElement("span");
+      const st = !b.includes(s) ? "sgone" : !a.includes(s) ? "scome"
+        : "skept";
+      e.className = st;
+      if (st !== "skept") e.style.color = secColor(s);
+      if (st === "scome") {
+        const p = document.createElement("span");
+        p.className = "splus";
+        p.textContent = "+";
+        e.append(p);
+      }
+      const dot = document.createElement("span");
+      dot.className = "rdot";
+      dot.style.background = secColor(s);
+      e.append(dot, s);
+      e.title = st === "sgone" ? "Left" : st === "scome" ? "Entered"
+        : "Still in it";
+      // (a space between them: where a line may break)
+      if (out.firstChild) out.append(" ");
+      out.append(e);
+    });
+  return out;
 }
 // The ticket at the top of the window, among those of its section
 function curTicket(list) {
@@ -2014,10 +2097,20 @@ function snapshot() {
     const title = sumText(d.querySelector(":scope > summary"))
       .replace(/^#+ /, "").replace("\u29c9", "");
     // (in a section several times, as in Ignored: once)
+    // (its last activity, as the background updates compare it)
+    const last = (lines.find(l => /^\s*Last:/.test(l)) || "")
+      .replace(/^\s*Last:\s*/, "").trim();
+    // (woken from a snooze: by what)
+    const woke = (lines.find(l => /^\s*Woken:/.test(l)) || "")
+      .replace(/^\s*Woken:\s*(by\s+)?/, "").trim();
     if (out[k]) {
       if (!out[k].sec.split(", ").includes(sec))
         out[k].sec = out[k].sec.split(", ").concat(sec).sort().join(", ");
-    } else out[k] = {sec: sec, why: why, parts: parts, title: title};
+      // (in several sections: the latest of its cards)
+      if (last > out[k].last) out[k].last = last;
+      if (woke) out[k].woke = woke;
+    } else out[k] = {sec: sec, why: why, parts: parts, title: title, last,
+                     woke};
   });
   return out;
 }
@@ -2055,7 +2148,8 @@ function showChanges() {
   if (!compare || !old || q.has("report")) return;
   const rows = [];
   const keys = new Set(Object.keys(old).concat(Object.keys(now)));
-  // (a type of change: 0 new, 1 moved, 2 other reason, 3 gone)
+  // (a type of change: 0 new, 1 moved, 2 other reason, 3 gone, 4 new
+  // activity)
   // (a section once, in order)
   const secOf = e => [...new Set(e.sec.split(", "))].sort().join(", ");
   [...keys].sort().forEach(k => {
@@ -2063,13 +2157,20 @@ function showChanges() {
     if (a) a.sec = secOf(a);
     // (the reasons of a snapshot of before they had their parts: not
     // compared)
-    if (a && b && a.sec === b.sec && (a.why === b.why || !a.parts))
+    // (a newer activity only: said too, as the background updates say it;
+    // not against a snapshot of before it had them)
+    const act = a && b && a.last !== undefined && b.last
+      && a.last !== b.last;
+    if (a && b && a.sec === b.sec && (a.why === b.why || !a.parts) && !act)
       return;
-    const type = !a ? 0 : !b ? 3 : a.sec !== b.sec ? 1 : 2;
-    rows.push({k: k, type: type, title: (b || a).title,
+    const type = !a ? 0 : !b ? 3 : a.sec !== b.sec ? 1
+      : a.why !== b.why && a.parts ? 2 : 4;
+    rows.push({k: k, type: type, title: (b || a).title, last: b ? b.last : "",
                from: a ? a.sec : "", to: b ? b.sec : "",
                parts: b ? b.parts || [] : [],
-               was: type === 2 ? a.parts : null});
+               was: type === 2 || type === 1 ? a.parts : null,
+               lastWas: a ? a.last || "" : "",
+               woke: b ? b.woke || "" : ""});
   });
   // The types of change: the new ones first, then those moved, those with
   // another reason and those gone, each by the order of its section on the
@@ -2084,7 +2185,11 @@ function showChanges() {
   const sec = r => r.to || r.from;
   const head = r => r.type === 1 ? r.from + " \u2192 " + r.to
     : (r.type === 3 ? "from " : "in ") + sec(r);
-  rows.sort((x, y) => x.type - y.type || rank(sec(x)) - rank(sec(y))
+  // (in the order of the background updates: new, moved, other reason,
+  // new activity, gone)
+  const tord = t => [0, 1, 2, 4, 3][t];
+  rows.sort((x, y) => tord(x.type) - tord(y.type)
+            || rank(sec(x)) - rank(sec(y))
             || head(x).localeCompare(head(y))
             || x.k.localeCompare(y.k, undefined, {numeric: true}));
   box.replaceChildren();
@@ -2096,7 +2201,8 @@ function showChanges() {
     return e;
   };
   const TYPES = [["new", "cnew"], ["moved", "cmov"],
-                 ["other reason", "cchg"], ["gone", "cgone"]];
+                 ["other reason", "cchg"], ["gone", "cgone"],
+                 ["new activity", "cact"]];
   const hd = el("div", "chd");
   const since = (() => {
     if (!oldTs) return "";
@@ -2107,15 +2213,32 @@ function showChanges() {
         + p2(d.getDate()) + " " + hm;
   })();
   hd.append(el("span", "ctl", "What changed" + since));
-  TYPES.forEach(([name, cls], i) => {
-    const n = rows.filter(r => r.type === i).length;
-    if (n) hd.append(el("span", "chip " + cls, n + " " + name));
-  });
+  // (the counts, said again once entries are removed)
+  const counts = () => {
+    hd.querySelectorAll(".chip").forEach(c => c.remove());
+    const at = hd.querySelector(".xbtn");
+    [0, 1, 2, 4, 3].forEach(i => {
+      const [name, cls] = TYPES[i];
+      const n = box.querySelectorAll('.crow[data-type="' + i + '"]').length;
+      if (n) at.before(el("span", "chip " + cls, n + " " + name));
+    });
+  };
   const close = button("\u00d7", "Hide these changes",
                        () => { box.hidden = true; });
   close.className = "xbtn";
   hd.append(close);
   box.append(hd);
+  // (an entry removed from the list: its group too when the last, the box
+  // when nothing is left)
+  const drop = row => {
+    const g = row.closest(".cgrp");
+    row.remove();
+    const left = g.querySelectorAll(".crow").length;
+    if (!left) g.remove();
+    else g.querySelector(".cn").textContent = String(left);
+    if (!box.querySelector(".crow")) box.hidden = true;
+    else counts();
+  };
   // The reasons as chips: their category, change and reasons ("answered"
   // left out of their dates)
   const short = w => w.replace(/\(answered /g, "(");
@@ -2166,33 +2289,76 @@ function showChanges() {
       grp.type = r.type;
       const gh = el("div", "cgh");
       gh.append(el("span", "chip " + TYPES[r.type][1], TYPES[r.type][0]),
-                el("span", "", head(r)),
+                r.type === 1 ? secMove(r.from, r.to)
+                  : el("span", "", head(r)),
                 el("span", "cn", String(rows.filter(x => x.type === r.type
                                                     && head(x) === last)
                                           .length)));
+      // (the whole group removed from the list)
+      const g = grp;
+      const all = button("\u00d7 Remove all", "Remove all of them from "
+                         + "this list", () => {
+        [...g.querySelectorAll(".crow")].forEach(drop);
+      });
+      all.className = "crmall";
+      gh.append(all);
       grp.append(gh);
       box.append(grp);
     }
     const row = el("div", "crow" + (r.type === 3 ? " cgone" : ""));
+    row.dataset.type = r.type;
     const t = r.title.replace(/^\s*/, "");
     const key = r.type === 3 ? el("span", "ck", r.k) : el("a", "ck", r.k);
     if (r.type !== 3) {
       key.href = "#"; key.title = "Show it";
       key.onclick = e => {
         e.preventDefault();
-        const d = [...document.querySelectorAll("#content details.l1")]
-          .find(d => entryKey(d) === r.k);
+        // (a card shown first; else one hidden by a filter of its section,
+        // shown all the same)
+        const ds = [...document.querySelectorAll("#content details.l1")]
+          .filter(d => entryKey(d) === r.k);
+        let d = ds.find(d => d.style.display !== "none");
+        if (!d && ds.length) {
+          d = ds[0];
+          d.style.display = "";
+          key.title = "Hidden by a filter of its section: shown all the "
+            + "same";
+        }
         // (at the top of the page, open)
         if (d) { d.open = true; showTicket(d); }
       };
     }
-    row.append(key, el("span", "ct",
-                       t.slice(entryTicket(r.k).length)
-                         .replace(/^\s*-?\s*/, "")));
+    const ct = el("span", "ct", (r.type === 4 ? r.last + " \u00b7 " : "")
+                  + t.slice(entryTicket(r.k).length)
+                    .replace(/^\s*-?\s*/, ""));
+    if (r.type === 4)
+      ct.title = "Last activity: " + (r.lastWas || "none") + " \u2192 "
+        + r.last;
+    // (gone, but still tracked: said, the page being that gathered)
+    const gn = r.type === 3 && goneNote(r.k, CHANGES);
+    if (gn) ct.append(el("span", "cgonen", " \u00b7 " + gn));
+    const rm = el("button", "crm", "\u00d7");
+    rm.title = "Remove it from this list";
+    rm.onclick = e => { e.preventDefault(); drop(row); };
+    ct.append(rm);
+    row.append(key, ct);
     if (r.type === 2) {
       const w = el("div", "cwhy");
       diff(r.was, r.parts, w);
       row.append(w);
+    } else if (r.type === 1) {
+      // Moved: only why (woken from a snooze: by what; else the reasons
+      // changed, when it had some before, not only how it was ignored or
+      // tracked; else out of Ignored: its snooze over)
+      const w = el("div", "cwhy");
+      const real = (r.was || []).some(([lbl]) =>
+        !["Ignored", "Tracked", "Why", "Reviewed"].includes(lbl));
+      if (r.woke) w.append(el("span", "chip cwoke", "woken by " + r.woke));
+      else if (real) diff(r.was, r.parts, w);
+      else if (/(^|, )Ignored(,|$)/.test(r.from)
+               && !/(^|, )Ignored(,|$)/.test(r.to))
+        w.append(el("span", "chip cwoke", "no longer snoozed"));
+      if (w.childNodes.length) row.append(w);
     } else if (r.parts.length) {
       const w = el("div", "cwhy");
       reasons(r.parts, w);
@@ -2200,6 +2366,7 @@ function showChanges() {
     }
     grp.append(row);
   });
+  counts();
   box.hidden = false;
 }
 // A panel of filters as chips for the entries ITEMS of a section, as the

@@ -191,6 +191,12 @@ details.flash > summary { background: #fff59d; transition: background .3s; }
   background: #fff; font-weight: 600; border-radius: 10px;
   padding: 0 6px; font-size: 12px; }
 #changes .chip { font-size: 12px; }
+#changes .chip.cact { background: #fbefff; color: #8250df; }
+#changes .crm { margin-left: 6px; border: none; background: none;
+  color: #8c959f; cursor: pointer; font-size: 14px; line-height: 1;
+  padding: 0 3px; visibility: hidden; }
+#changes .crow:hover .crm { visibility: visible; }
+#changes .crm:hover { color: #c62828; }
 #changes .chip.cnew { background: #dafbe1; color: #116329; }
 #changes .chip.cmov { background: #ddf4ff; color: #0550ae; }
 #changes .chip.cchg { background: #fff8c5; color: #7d4e00; }
@@ -1047,3 +1053,22 @@ dialog.beta button { float: right; padding: 4px 14px; border-radius: 6px;
 /* A ticket woken from a snooze: by what */
 .line.wkline { background: #fff8c5; border-left: 3px solid #bf8700;
   border-radius: 6px; padding: 4px 8px; margin: 4px 0; color: #1f2328; }
+/* A move between sections: those left, entered, kept */
+.smove > span { margin-right: 6px; white-space: nowrap; }
+.smove > span:last-child { margin-right: 0; }
+.smove .rdot { margin-right: 4px; vertical-align: 1px; }
+.smove .sgone { text-decoration: line-through; opacity: .55;
+  font-weight: 600; }
+.smove .scome { font-weight: 600; }
+.smove .splus { font-weight: 700; margin-right: 2px; }
+.smove .skept { color: #57606a; font-weight: 400; }
+.smove .skept .rdot { opacity: .45; }
+#bgu .bw:has(.smove) { white-space: normal; min-width: 0; }
+#bgu .bgrp .rdot { margin-right: 5px; vertical-align: 1px; }
+#changes .cgh .crmall { margin-left: auto; border: 1px solid #d0d7de;
+  background: #fff; border-radius: 6px; padding: 0 7px; font-size: 11.5px;
+  font-weight: 400; color: #57606a; cursor: pointer; }
+#changes .cgh .crmall:hover { color: #cf222e; border-color: #ff8182; }
+/* A gone entry still tracked: where it is now */
+#changes .cgonen, #bgu .bgone { color: #8c959f; font-style: italic; }
+#changes .chip.cwoke { background: #fff8c5; color: #7d4e00; }

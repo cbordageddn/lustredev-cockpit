@@ -320,9 +320,19 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   ticket waits for (moved or not), it says what was done, and its
   **Cancel** undoes it.
 - **Background updates**: the page stays as it is; a box in the corner
-  says what changed (new, moved, other reason, new activity, gone), each
+  says what changed (new, moved, other reason, new activity, gone), by
+  the section each entry is in (its last activity before on hover; a
+  change gone but still tracked says it: "now only tracked (component
+  lnet)"), each
   entry with a link to its card as shown and a ↻ that reloads the page
   then shows that card; ↻ Reload applies them all, Dismiss hides them.
+  Once reloaded, what changed is listed at the top of the page ("What
+  changed since…": new, moved, other reason, new activity, gone), each
+  entry with a × to remove it from the list, each group with "× Remove
+  all"; an entry hidden by a filter of its section is shown all the same
+  when its link is clicked. A moved entry says only why: what woke it
+  from a snooze, else the reasons that changed, else "no longer
+  snoozed".
 - **↻ on a ticket**: update that ticket alone, in a few seconds. The
   tickets depending on it are updated too: JIRA links, sub-tasks, "waits
   for". It does not see new tickets, new changes to review, or mentions
