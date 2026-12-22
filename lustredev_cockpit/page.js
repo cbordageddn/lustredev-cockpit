@@ -668,7 +668,7 @@ function hashRestore() {
   const d = [...sec.querySelectorAll(":scope > details.l1")]
     .find(d => ticketKey(d) === k && d.style.display !== "none");
   if (d) showTicket(d);
-  else { sec.open = true; landOn(sec); }
+  else { sec.open = true; landOn(sec, "start", false, false); }
 }
 // The sections listed in the "Go to section" menu
 function jumpMenu() {
@@ -682,6 +682,16 @@ function jumpMenu() {
       .replace(/^# /, "");
     sel.append(o);
   });
+  // (last, a new section of mine: on the todo list and its pages)
+  if (!SINGLE && !/[?&](report|section)=/.test(location.search)) {
+    const sep = document.createElement("option");
+    sep.disabled = true;
+    sep.textContent = "\u2500".repeat(12);
+    const o = document.createElement("option");
+    o.value = "\u0001new";
+    o.textContent = "+ New section\u2026";
+    sel.append(sep, o);
+  }
   // The tickets, by name (their numbers in order), each with its title
   const list = document.getElementById("tjumps"), seen = {};
   document.querySelectorAll("#content details.l1").forEach(d => {
@@ -699,10 +709,8 @@ function jumpMenu() {
       o.value = k; o.label = k + (seen[k] ? " - " + seen[k] : "");
       return o;
     }));
-  document.getElementById("tjump").hidden = SINGLE;
+  document.querySelector(".tjwrap").hidden = SINGLE;
   document.getElementById("tnav").hidden = SINGLE;
-  document.getElementById("nsbtn").hidden = SINGLE
-    || /[?&](report|section)=/.test(location.search);
   document.getElementById("rail").dataset.on =
     (STATE.collapsed || {})["UI\u0001rail"] === "hide" || SINGLE ? ""
     : "1";
@@ -726,6 +734,13 @@ function secStep(n) {
   landOn(s, "start", true);
 }
 function jump(sel) {
+  // (a new section: its dialog, the menu back on the section shown)
+  if (sel.value === "\u0001new") {
+    sel.value = "";
+    currentSection();
+    sectionDialog();
+    return;
+  }
   const d = document.getElementById(sel.value);
   if (!d) return;
   d.open = true;
@@ -840,7 +855,7 @@ function navStep(n) {
   const list = sectionTickets();
   if (!list.length) return;
   const i = Math.max(0, Math.min(list.length - 1, curTicket(list) + n));
-  landOn(list[i].d);
+  landOn(list[i].d, "start", false, false);
   const s = list[i].d.querySelector(":scope > summary");
   s.classList.add("jflash");
   setTimeout(() => s.classList.remove("jflash"), 800);
@@ -851,8 +866,8 @@ function railShow(on) {
   navUpdate();
 }
 // The list of the "Go to ticket" field: the tickets of the current section
-// first, then the others with their section; what is typed searches them
-// all (key, number, title)
+// first, then the others under their own sections; what is typed searches
+// them all (key, number, title)
 let POP = [], POPSEL = 0;
 function popShow() {
   const inp = document.getElementById("tjump"), pop =
@@ -874,7 +889,7 @@ function popShow() {
     g.textContent = label + " \u00b7 " + n;
     rows.push(g);
   };
-  const row = (x, showSec) => {
+  const row = x => {
     const r = document.createElement("div");
     r.className = "pi";
     const dot = document.createElement("span");
@@ -883,23 +898,29 @@ function popShow() {
     const t = document.createElement("span");
     t.className = "pt"; t.textContent = x.title;
     const w = document.createElement("span");
-    w.className = "pw"; w.textContent = showSec ? x.sec : x.why;
+    w.className = "pw"; w.textContent = x.why;
     r.append(dot, k, t, w);
     const i = POP.length;
     POP.push(x);
     r.onmousedown = e => { e.preventDefault(); popGo(i); };
     rows.push(r);
   };
-  const name = h.length ? h[0].sec : "";
+  const secName = n => n.replace(/^# /, "").replace(/ \(\d+\)$/, "");
   if (h.length) {
-    group("In \u201c" + name.replace(/^# /, "").replace(/ \(\d+\)$/, "")
-          + "\u201d", h.length);
-    h.forEach(x => row(x, false));
+    group("In \u201c" + secName(h[0].sec) + "\u201d", h.length);
+    h.forEach(row);
   }
-  if (o.length) {
-    group(h.length ? "Other sections" : "All sections", o.length);
-    o.slice(0, q ? 200 : 60).forEach(x => row(x, true));
-  }
+  // (the others under their own section, in the order of the page)
+  const bySec = new Map();
+  o.slice(0, q ? 200 : 60).forEach(x => {
+    if (!bySec.has(x.sec)) bySec.set(x.sec, []);
+    bySec.get(x.sec).push(x);
+  });
+  bySec.forEach((xs, sec) => {
+    group("In \u201c" + secName(sec) + "\u201d",
+          o.filter(x => x.sec === sec).length);
+    xs.forEach(row);
+  });
   if (!POP.length) {
     const n = document.createElement("div");
     n.className = "pn"; n.textContent = "No ticket found";
@@ -928,7 +949,61 @@ function popGo(i) {
 // EL scrolled to (BLOCK: "start" or "center", SMOOTH), then put there
 // again once the scroll ended: the cards passed, not laid out before
 // (content-visibility), take their real height and move it
-function landOn(el, block = "start", smooth = false) {
+// The places left by a jump, the last one last (↶ in the bar: back to
+// it), and those left by going back (↷: forward again, until a new jump):
+// the card at the top of the window and where it was, else the scroll
+const BACK = [], FWD = [];
+function here() {
+  const a = [...document.querySelectorAll("#content details.l1")].find(d =>
+    d.offsetParent !== null && d.getBoundingClientRect().bottom > 60);
+  return {el: a, top: a ? a.getBoundingClientRect().top : 0,
+          y: window.scrollY};
+}
+function push(list, p) {
+  const prev = list[list.length - 1];
+  if (prev && prev.el === p.el && Math.abs(prev.top - p.top) < 5) return;
+  list.push(p);
+  if (list.length > 50) list.shift();
+}
+function backMark() {
+  push(BACK, here());
+  FWD.length = 0;
+  backUpdate();
+}
+function backUpdate() {
+  const b = document.getElementById("pback"),
+        f = document.getElementById("pfwd");
+  if (!b || !f) return;
+  b.disabled = !BACK.length;
+  b.title = BACK.length ? "Back to where you were before the last jump ("
+    + BACK.length + ")" : "No jump to go back from";
+  f.disabled = !FWD.length;
+  f.title = FWD.length ? "Forward again, where you went back from ("
+    + FWD.length + ")" : "Nothing to go forward to";
+}
+// (to the place P)
+function goPlace(p) {
+  if (p.el && p.el.isConnected && p.el.offsetParent !== null) {
+    for (let x = p.el.parentElement?.closest("details"); x;
+         x = x.parentElement.closest("details")) x.open = true;
+    p.el.scrollIntoView({block: "start"});
+    keepAt(p.el, p.top);
+  } else window.scrollTo(0, p.y);
+}
+// (back, or forward with FWD: the place left kept the other way)
+function backGo(fwd = false) {
+  const from = fwd ? FWD : BACK, to = fwd ? BACK : FWD;
+  const p = from.pop();
+  if (p) {
+    push(to, here());
+    goPlace(p);
+  }
+  backUpdate();
+}
+// (REC: the place left recorded, to go back to it; not when stepping
+// through the tickets, nor when the page is put back as it was)
+function landOn(el, block = "start", smooth = false, rec = true) {
+  if (rec) backMark();
   el.scrollIntoView({behavior: smooth ? "smooth" : "auto", block});
   let tries = 0, last = null;
   const where = () => {
@@ -1160,22 +1235,36 @@ function barTime() {
   g.title = d.toLocaleString();
 }
 setInterval(barTime, 60000);
-// The section menu as wide as the section chosen
+// The section menu as wide as its longest section: the buttons after it
+// stay in place from a section to another
 function jumpWidth() {
   const sel = document.getElementById("jump");
-  const o = sel.options[sel.selectedIndex];
   const m = document.createElement("span");
   m.style.cssText = "position:absolute;visibility:hidden;font:600 14px "
     + getComputedStyle(sel).fontFamily;
-  m.textContent = o ? o.textContent.replace(/^# /, "") : "";
   document.body.append(m);
-  sel.style.width = (m.getBoundingClientRect().width + 18) + "px";
+  const w = Math.max(0, ...[...sel.options].map(o => {
+    m.textContent = o.textContent.replace(/^# /, "");
+    return m.getBoundingClientRect().width;
+  }));
+  sel.style.width = (w + 18) + "px";
   m.remove();
 }
 (() => {
   const b = document.getElementById("morebtn");
   const menu = document.getElementById("moremenu");
-  b.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; };
+  b.onclick = e => {
+    e.stopPropagation();
+    menu.hidden = !menu.hidden;
+    // (under its button, toward the side with room: the button wrapped to
+    // the start of a line, the menu on its right, in the window)
+    if (menu.hidden) return;
+    menu.style.left = menu.style.right = "";
+    if (menu.getBoundingClientRect().left < 4) {
+      menu.style.left = "0";
+      menu.style.right = "auto";
+    }
+  };
   document.addEventListener("click", e => {
     if (!e.target.closest(".mwrap")) menu.hidden = true;
   });
@@ -1190,11 +1279,45 @@ function jumpWidth() {
 })();
 (() => {
   const inp = document.getElementById("tjump");
+  const pop = document.getElementById("tpop");
+  const btn = document.getElementById("tsearch");
+  // The field, opened from its 🔍 button over the bar's right side (the
+  // buttons after it not moved), its list under it, in the window; folded
+  // again once left
+  const open = () => {
+    const r = btn.getBoundingClientRect();
+    const w = Math.min(460, window.innerWidth - r.left - 16);
+    inp.style.width = Math.max(200, w) + "px";
+    // (the list, 560 px wide, moved left as much as the window needs)
+    pop.style.left = Math.min(0, window.innerWidth - 16 - r.left - 560)
+      + "px";
+    inp.hidden = false;
+    inp.focus();
+  };
+  const fold = () => {
+    inp.value = "";
+    inp.hidden = true;
+    pop.hidden = true;
+  };
+  btn.onclick = e => {
+    e.stopPropagation();
+    if (inp.hidden) open(); else fold();
+  };
+  // ("/" anywhere but in a field or a dialog: the field opened)
+  document.addEventListener("keydown", e => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey
+        || e.target.closest("input, textarea, select, [contenteditable]")
+        || document.querySelector("dialog[open]")
+        || document.querySelector(".tjwrap").hidden) return;
+    e.preventDefault();
+    open();
+  });
   inp.addEventListener("focus", popShow);
   inp.addEventListener("input", popShow);
   inp.addEventListener("blur", () => {
-    setTimeout(() => { document.getElementById("tpop").hidden = true; },
-               150);
+    setTimeout(() => {
+      if (document.activeElement !== inp) fold();
+    }, 150);
   });
   inp.addEventListener("keydown", e => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -1210,13 +1333,50 @@ function jumpWidth() {
       inp.blur();
     }
   });
+  document.getElementById("pback").onclick = () => backGo();
+  document.getElementById("pfwd").onclick = () => backGo(true);
+  backUpdate();
   document.getElementById("tprev").onclick = () => navStep(-1);
   document.getElementById("tnext").onclick = () => navStep(1);
-  // (its place: to the top of the section; the sections around it)
-  document.getElementById("tpos").onclick = () => {
-    const s = curSection();
-    if (s) landOn(s, "start", true);
+  // (its place: the list of the tickets of the section, to go to one;
+  // the sections around it)
+  const tl = document.getElementById("tlist");
+  document.getElementById("tpos").onclick = e => {
+    e.stopPropagation();
+    if (!tl.hidden) { tl.hidden = true; return; }
+    const list = sectionTickets(), cur = curTicket(list);
+    if (!list.length) return;
+    const head = document.createElement("div");
+    head.className = "pg";
+    head.textContent = sfName(list[0].d.closest("details.l0")) + " \u00b7 "
+      + list.length;
+    tl.replaceChildren(head, ...list.map((x, i) => {
+      const r = document.createElement("div");
+      r.className = "pi" + (i === cur ? " sel" : "");
+      const dot = document.createElement("span");
+      dot.className = "rdot"; dot.style.background = secColor(x.sec);
+      const k = document.createElement("b"); k.textContent = x.key;
+      const t = document.createElement("span");
+      t.className = "pt"; t.textContent = x.title;
+      const w = document.createElement("span");
+      w.className = "pw"; w.textContent = x.why;
+      r.append(dot, k, t, w);
+      r.onclick = ev => {
+        ev.stopPropagation();
+        tl.hidden = true;
+        showTicket(x.d);
+      };
+      return r;
+    }));
+    tl.hidden = false;
+    tl.querySelector(".pi.sel")?.scrollIntoView({block: "nearest"});
   };
+  document.addEventListener("click", e => {
+    if (!e.target.closest("#tlist")) tl.hidden = true;
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") tl.hidden = true;
+  });
   document.getElementById("sprev").onclick = () => secStep(-1);
   document.getElementById("snext").onclick = () => secStep(1);
   document.getElementById("rsprev").onclick = () => secStep(-1);
@@ -1744,7 +1904,7 @@ function unresolvedToggle(line, num) {
   const box = document.createElement("div");
   box.className = "cbox"; box.textContent = "Loading...";
   at.after(box);
-  if (was) landOn(box, "center", true);
+  if (was) landOn(box, "center", true, false);
   const t = line.closest("details.l1");
   fetch("/unresolved?change=" + num).then(r => r.json()).then(r => {
     box.replaceChildren();
@@ -6346,8 +6506,8 @@ function reload(url, isRefresh, goto) {
     if (gc) { ACTED = null; showTicket(gc); return; }
     // (the card in place of the one gone: at the top, under the bar)
     if (same) keepAt(b, top);
-    else if (b) landOn(b);
-    else if (s0) landOn(s0);
+    else if (b) landOn(b, "start", false, false);
+    else if (s0) landOn(s0, "start", false, false);
     else window.scrollTo(0, y);
     ACTED = null;
   });

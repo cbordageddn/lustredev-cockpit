@@ -240,8 +240,8 @@ last activity on them, in sections:
   current patch set, or asked again after a -1).
 - **Tracked**: tickets, changes and components followed (in the terminal;
   on the page, what your own sections are made of).
-- **Your own sections** (on the page): made with the **+** beside the
-  sections menu, changed with their **Edit** button. Each takes the
+- **Your own sections** (on the page): made with **+ New section…** at
+  the end of the sections menu, changed with their **Edit** button. Each takes the
   tracked entries of its sources, what any of them brings (components on
   Gerrit and/or JIRA, the changes and tickets you commented on, reviewed,
   watched..., tickets and changes added by hand, those created lately),
@@ -262,11 +262,14 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
 
 - **The bar**: the current section (a menu to go to another, ‹ › to the
   previous and the next one), ▲ n/N ▼ to step through its tickets (also
-  `j` / `k`; a click on n/N: the top of the section), "Go to ticket", the
+  `j` / `k`; a click on n/N: the list of its tickets, to go to one), 🔍
+  (or `/`) opening "Go to ticket" over the bar, the
   time it was generated (with its day once older than a day) and the
   period, ☰ to show the side list of the section's tickets when it is
   hidden (its title: the top of the section, its ▾: the sections, ‹ ›:
-  the previous and the next section), ↻ to refresh, and a "⋯" menu with
+  the previous and the next section), ↶ ↷ back to where a jump left you
+  and forward again (a jump to a section, a ticket, a reason...; not the
+  steps of ▲ ▼), ↻ to refresh, and a "⋯" menu with
   the views (todo list, reports), Full refresh and Settings. A service
   down shows there in red, in short.
 - **Unresolved comments**: "N unresolved comments" on a change, clicked,

@@ -11,17 +11,20 @@
  onchange="jump(this)" title="The section shown; choose one to go to it"
 ><option value="">Go to section...</option></select></span
 ><button id="snext" class="snav" title="The next section">›</button
-><button id="nsbtn" class="nsbtn" title="New section…"
- onclick="sectionDialog()">+</button
-><span id="tnav" class="tnav"><button id="tprev"
- title="Previous ticket of this section (k)">▲</button><span id="tpos"
- title="Its place in the section (click: the top of the section)"
-></span><button id="tnext"
- title="Next ticket of this section (j)">▼</button></span
-><span class="tjwrap"><input id="tjump" size="22" autocomplete="off"
- placeholder="Go to ticket..."
+><span class="tjwrap"><button id="tsearch"
+ title="Go to a ticket (/)">🔍</button><input id="tjump" hidden
+ autocomplete="off" placeholder="Go to ticket..."
  title="The tickets of this section first, then the others: type to search"
 ><div id="tpop" hidden></div></span
+><button id="pback" class="pback" disabled
+ title="No jump to go back from">↶</button
+><button id="pfwd" class="pback" disabled
+ title="Nothing to go forward to">↷</button
+><span id="tnav" class="tnav"><button id="tprev"
+ title="Previous ticket of this section (k)">▲</button><span id="tpos"
+ title="Its place in the section (click: the list of its tickets)"
+></span><div id="tlist" hidden></div><button id="tnext"
+ title="Next ticket of this section (j)">▼</button></span
 ><datalist id="tjumps"></datalist
 ><span id="when" title="When it was generated, and its period"
 >{when}</span
