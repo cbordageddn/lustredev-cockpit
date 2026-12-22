@@ -71,12 +71,22 @@ class SectionsMixin:
 
     def urgent_section_list(self):
         """The sections of the urgent changes: the most pressing first (the
-        sort key growing with the rank)"""
+        sort key growing with the rank); those of a ticket with a card in
+        another section as that card, with why they are urgent"""
         out = []
+        cards = getattr(self, "ticket_lines", {})
+        secs_of = getattr(self, "ticket_sections", {})
+        by_key = {}
         for i, u in enumerate(sorted(self.urgent_items,
                                      key=lambda u: (u["rank"], -u["ts"],
                                                     u["num"]))):
             if not self.concerns(u["subject"]):
+                continue
+            key = subject_key(u["subject"])
+            if key in cards:
+                if key not in by_key:
+                    by_key[key] = (i, [])
+                by_key[key][1].append(u)
                 continue
             status = u["status"] or self.change_status_line(u["num"])
             # (with the sections its ticket is in, first)
@@ -97,6 +107,24 @@ class SectionsMixin:
             # last in the terminal)
             out.append((-i, self.render(f"## {u['subject']} [{u['owner']}]",
                                         infos, links, [])))
+        for key, (i, us) in by_key.items():
+            lines = list(cards[key])
+            extra = []
+            whys = list(dict.fromkeys(u["why"] for u in us if u["why"]))
+            if whys:
+                self.wrap(extra, f"  {'Why:':<11}", 13, ", ".join(whys))
+            self.wrap(extra, f"  {'Urgent:':<11}", 13, "; ".join(
+                f"{u['num']} ({u['branch']})"
+                + (f": {u['action']}" if u["action"] else "")
+                + (f" [waits on {u['whose']}]" if u["whose"] else "")
+                for u in us))
+            self.wrap(extra, f"  {'In:':<11}", 13,
+                      ", ".join(secs_of.get(key, [])))
+            # (after its title)
+            at = next((j for j, x in enumerate(lines)
+                       if j and x.startswith("  ")
+                       and not x.startswith("   ")), len(lines))
+            out.append((-i, lines[:at] + extra + lines[at:]))
         return out
 
     def backport_item_sections(self, ignored):
@@ -769,8 +797,9 @@ class SectionsMixin:
             if waiting_all:
                 blocks.append(lambda: block("# Waiting for an answer/review",
                                             waiting_all, ""))
-            # The sections the tickets are in, for the urgent changes
-            self.ticket_sections = {}
+            # The sections the tickets are in, for the urgent changes, and
+            # their cards (of a section but Ignored if any)
+            self.ticket_sections, self.ticket_lines = {}, {}
             for name, items in ([("Need my action", sections),
                                  ("Waiting for an answer/review",
                                   waiting_all),
@@ -785,6 +814,9 @@ class SectionsMixin:
                     secs = self.ticket_sections.setdefault(k, [])
                     if name not in secs:
                         secs.append(name)
+                    if k not in self.ticket_lines or (
+                            secs[0] == "Ignored" and name != "Ignored"):
+                        self.ticket_lines[k] = lines
             # (next to what needs my action)
             if gerrit:
                 blocks.append(lambda: block("# Urgent",

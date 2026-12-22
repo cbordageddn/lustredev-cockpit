@@ -211,8 +211,11 @@ last activity on them, in sections:
     left out.
   - **With the urgent hashtag** of the settings (`urgent_hashtag`): the
     open changes that are yours, or that you review and haven't voted on.
-  Each entry gives why it is listed, its branch, status, who it waits on
-  and the action, with a "Why:" filter on the page.
+  A change whose ticket is in another section shows that ticket's card,
+  as there, with why it is urgent, the change, and chips going to the
+  ticket in its other sections; another one gives why it is listed, its
+  branch, status, who it waits on and the action. A "Why:" filter on the
+  page.
 - **Being retested**: a change whose every failed enforced test session
   is being run again (a retest said on Gerrit, or the session in Maloo's
   test queue) waits for its results: its -1 from Maloo is not a reason.
@@ -320,7 +323,9 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   again. You can also mute or snooze a whole ticket.
 - **Beta warning**: printed at each start, and shown on the web page at
   the first visit until you click "I understand" (in that browser).
-- **Mark a ticket as handled**: its events until then ask nothing.
+- **Mark a ticket as handled**: its events until then ask nothing. A
+  ticket marked has a green "handled" button in its header and a green
+  line saying since when, each removing the mark.
 - **Set what a ticket waits for**: other tickets, maybe on some branches.
 - **Track** a ticket, a change, or the open changes of a component.
 - **Not backported**: add a component to follow, and filter by branch

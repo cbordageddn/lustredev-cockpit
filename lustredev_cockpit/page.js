@@ -4730,6 +4730,25 @@ function setup() {
       return handled(!hd);
     });
     b.before(h);
+    // (marked: said in its header and in a line of its own, each with a
+    // way to remove the mark)
+    if (hd) {
+      h.className = "tbtn hdon";
+      h.textContent = "\u2713 handled \u00d7";
+      h.title = "Remove the handled mark: its events ask something again";
+      const card = b.closest("details.l1");
+      const hl = card && [...card.querySelectorAll(":scope > .line")]
+        .find(l => /^\s*Handled:/.test(l.textContent));
+      if (hl && !hl.querySelector(".hrm")) {
+        hl.classList.add("hline");
+        const r = document.createElement("button");
+        r.className = "hrm";
+        r.textContent = "Remove the mark";
+        r.title = h.title;
+        r.onclick = h.onclick;
+        hl.append(r);
+      }
+    }
     if (!on) {
       b.textContent = "\u21ba";
       b.title = "Consider " + k + " again";
@@ -4835,9 +4854,9 @@ function setup() {
       jumpTo(c);
     };
   });
-  // The urgent changes as the other cards: their branch and state as
-  // chips (their lines hidden), and the sections their ticket is in as
-  // chips going to it there
+  // The urgent changes as the other cards: the sections their ticket is
+  // in as chips going to it there; of a change alone (no card of its
+  // ticket elsewhere), its branch and state as chips (their lines hidden)
   document.querySelectorAll("details.l0").forEach(sec => {
     if (sumText(sec.querySelector(":scope > summary")) !== "# Urgent")
       return;
@@ -4864,6 +4883,23 @@ function setup() {
         }
         chips.append(c);
       };
+      const go = name => chip("\u2192 " + name, "cblu", () => {
+        const s = [...document.querySelectorAll("details.l0")].find(x =>
+          sumText(x.querySelector(":scope > summary"))
+            .replace(/^# /, "") === name);
+        const t = s && [...s.querySelectorAll("details.l1")].find(x =>
+          sumText(x.querySelector(":scope > summary"))
+            .replace(/^#+ /, "").replace("\u29c9", "")
+            .split(" ")[0] === key);
+        if (t) { t.style.display = ""; showTicket(t); }
+      }, "Show " + key + " in " + name);
+      const il = lineOf(/^\s*In:/);
+      if (il) {
+        il.textContent.replace(/^\s*In:\s*/, "").trim().split(", ")
+          .filter(x => x).forEach(go);
+        il.classList.add("hid");
+        return;
+      }
       const bl = lineOf(/^\s*Branch:/);
       if (bl) {
         chip(bl.textContent.replace(/^\s*Branch:\s*/, "").trim(), "cbr");
@@ -4879,18 +4915,7 @@ function setup() {
                : /^(merged|ready)|Verified \+1|\+1 .*\+1/.test(x) ? "cgrn"
                : "");
         });
-        (m[1] ? m[1].split(", ") : []).forEach(name => {
-          chip("\u2192 " + name, "cblu", () => {
-            const s = [...document.querySelectorAll("details.l0")].find(x =>
-              sumText(x.querySelector(":scope > summary"))
-                .replace(/^# /, "") === name);
-            const t = s && [...s.querySelectorAll("details.l1")].find(x =>
-              sumText(x.querySelector(":scope > summary"))
-                .replace(/^#+ /, "").replace("\u29c9", "")
-                .split(" ")[0] === key);
-            if (t) { t.style.display = ""; showTicket(t); }
-          }, "Show " + key + " in " + name);
-        });
+        (m[1] ? m[1].split(", ") : []).forEach(go);
         sl.classList.add("hid");
       }
     });

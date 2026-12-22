@@ -972,3 +972,15 @@ dialog.beta button { float: right; padding: 4px 14px; border-radius: 6px;
 .l1.tabbed > details.sect > summary .sbadge,
 .l1.tabbed > details.sect > summary a.jkey { display: none; }
 .l1.tabbed > details.sect > summary button { font-size: 12px; }
+/* A ticket marked as handled: its header button and its line */
+.tbtn.hdon { color: #1a7f37; background: #dafbe1; border: 1px solid #4ac26b;
+  border-radius: 10px; padding: 0 7px; font-size: 12px; font-weight: 600; }
+.tbtn.hdon:hover { color: #cf222e; background: #ffebe9;
+  border-color: #ff8182; }
+.line.hline { background: #dafbe1; border-left: 3px solid #1a7f37;
+  border-radius: 6px; padding: 4px 8px; margin: 4px 0; color: #1f2328;
+  display: flex; align-items: baseline; gap: 6px; }
+.line.hline .hrm { margin-left: auto; border: 1px solid #4ac26b;
+  background: #fff; color: #1a7f37; border-radius: 6px; padding: 1px 8px;
+  font-size: 12px; cursor: pointer; }
+.line.hline .hrm:hover { color: #cf222e; border-color: #ff8182; }
