@@ -5924,6 +5924,47 @@ function reviewerAdder(num, key) {
   w.open = open;
   return w;
 }
+// The message pinging the reviewers of the change NUM (of the ticket KEY),
+// those who voted DONE said apart: edited, then posted on Gerrit (a
+// resolved comment) or not
+function pingDialog(num, key, done) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "pingdlg";
+  const h = document.createElement("p");
+  h.textContent = "Ping the reviewers of " + num + " on Gerrit:";
+  const ta = document.createElement("textarea");
+  ta.rows = 3; ta.cols = 60;
+  ta.value = "ping" + (done.length ? " (except " + done.join(", ") + ")"
+                       : "");
+  const err = document.createElement("span");
+  err.className = "cmperr";
+  const ok = document.createElement("button");
+  ok.className = "trmain"; ok.textContent = "Post";
+  const no = document.createElement("button");
+  no.textContent = "Cancel";
+  const close = () => { dlg.close(); dlg.remove(); };
+  no.onclick = close;
+  ok.onclick = () => {
+    if (!ta.value.trim()) { err.textContent = "Nothing to post."; return; }
+    ok.disabled = true; err.textContent = "Posting\u2026";
+    post("/gerrit-reply", {key, change: num, message: ta.value,
+                           resolved: true}).then(r => {
+      if (!r.ok) {
+        ok.disabled = false; err.textContent = "Not posted: " + r.error;
+        return;
+      }
+      close();
+      reload();
+    }).catch(() => { ok.disabled = false; err.textContent = ""; });
+  };
+  const bar = document.createElement("p");
+  bar.append(ok, " ", no, " ", err);
+  dlg.append(h, ta, bar);
+  document.body.append(dlg);
+  dlg.showModal();
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+}
 // The reviewers' lines of the open changes: a "+" adding one (in the
 // branches of a ticket, and on a change's card)
 function reviewerAdders() {
@@ -5941,6 +5982,19 @@ function reviewerAdders() {
       ?.dataset.key || "";
     sl.dataset.num = num;
     sl.append(reviewerAdder(num, key));
+    // (a ping of its reviewers, when one has not voted yet)
+    const revs = [...sl.querySelectorAll(".rev")].map(r => r.textContent
+      .trim().match(/^(.*?)\s+([-+]?\d+)\+?$/)).filter(m => m);
+    const done = revs.filter(m => +m[2] !== 0).map(m => m[1]);
+    if (revs.length > done.length) {
+      const pb = button("Ping\u2026", "Ask its reviewers to review " + num
+                        + ", in a message on Gerrit (edited first)", e => {
+        e.preventDefault(); e.stopPropagation();
+        pingDialog(num, key, done);
+      });
+      pb.className = "rping";
+      sl.append(pb);
+    }
   });
   document.querySelectorAll("details.l1[data-card]").forEach(d => {
     const l = [...d.querySelectorAll(":scope > .line.kv")]

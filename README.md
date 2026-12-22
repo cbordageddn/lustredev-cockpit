@@ -279,6 +279,11 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   type, the people Gerrit suggests for that change; Enter or a click
   picks one, and its **Add** button adds it on Gerrit. A "reviewer to
   add" reason opens that field when clicked.
+- **Ping the reviewers**: **Ping…** after the reviewers of an open change
+  of your tickets, when one has not voted yet, opens a box with the
+  message "ping (except <those who voted>)", to edit, then **Post** (a
+  resolved comment on Gerrit, which its reviewers are told of) or
+  **Cancel**.
 - **Your review on an older patch set**: its chip says what changed
   since, by Gerrit (what a rebase brought left out): "(now ps5, same
   code)", in the colour of your vote, as reviewed on the current one, or

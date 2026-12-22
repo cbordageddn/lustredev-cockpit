@@ -642,6 +642,11 @@ details.rbox .kv > .lbl { width: 5.5em; font-weight: 600; color: #57606a; }
 .tnav button { border: none !important; border-radius: 0 !important;
   margin: 0 !important; padding: 2px 8px !important; cursor: pointer; }
 .tnav button:hover { background: #eaeef2; }
+.rping { margin-left: 6px; border: 1px solid #d0d7de; background: #fff;
+  color: #57606a; border-radius: 11px; padding: 0 8px; font-size: 12px;
+  cursor: pointer; vertical-align: middle; }
+.rping:hover { border-color: #0969da; color: #0969da; }
+.pingdlg textarea { width: 100%; font: inherit; }
 .radd { position: relative; display: inline-flex; vertical-align: middle; }
 .raddb { border: 1px dashed #8c959f; background: #fff; color: #57606a;
   border-radius: 11px; width: 22px; height: 20px; padding: 0;
