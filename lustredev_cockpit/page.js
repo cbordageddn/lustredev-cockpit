@@ -833,6 +833,20 @@ function ticketInfo(d) {
   return {d: d, key: key, title: t.slice(key.length).replace(/^ - /, ""),
            why: why.trim(), sec: sec};
 }
+// Whether the ticket K is starred
+const starred = k => (STATE.collapsed || {})["STAR\u0001" + k] === "on";
+// The mark of the ticket of the card D in a list of tickets: a dot of the
+// COLOR of its section, a star of it once starred
+function ticketDot(color, d) {
+  const e = document.createElement("span");
+  const k = d?.querySelector(":scope > .note")?.dataset.key;
+  if (k && starred(k)) {
+    e.className = "rstar"; e.textContent = "\u2605"; e.style.color = color;
+  } else {
+    e.className = "rdot"; e.style.background = color;
+  }
+  return e;
+}
 // The colour of a section's tickets
 function secColor(name) {
   name = name.replace(/^# /, "");
@@ -913,8 +927,7 @@ function navUpdate() {
       const r = document.createElement("div");
       r.className = "ri";
       r.title = x.key + " " + x.title + (x.why ? "\n" + x.why : "");
-      const dot = document.createElement("span");
-      dot.className = "rdot"; dot.style.background = secColor(name);
+      const dot = ticketDot(secColor(name), x.d);
       const k = document.createElement("b"); k.textContent = x.key;
       const t = document.createElement("span"); t.textContent = x.title;
       r.append(dot, k, t);
@@ -975,8 +988,7 @@ function popShow() {
   const row = x => {
     const r = document.createElement("div");
     r.className = "pi";
-    const dot = document.createElement("span");
-    dot.className = "rdot"; dot.style.background = secColor(x.sec);
+    const dot = ticketDot(secColor(x.sec), x.d);
     const k = document.createElement("b"); k.textContent = x.key;
     const t = document.createElement("span");
     t.className = "pt"; t.textContent = x.title;
@@ -1436,8 +1448,7 @@ function jumpWidth() {
     tl.replaceChildren(head, ...list.map((x, i) => {
       const r = document.createElement("div");
       r.className = "pi" + (i === cur ? " sel" : "");
-      const dot = document.createElement("span");
-      dot.className = "rdot"; dot.style.background = secColor(x.sec);
+      const dot = ticketDot(secColor(x.sec), x.d);
       const k = document.createElement("b"); k.textContent = x.key;
       const t = document.createElement("span");
       t.className = "pt"; t.textContent = x.title;
@@ -1514,6 +1525,7 @@ function sumText0(s) {
     n.classList.contains("cpbtn") || n.classList.contains("rbtn") ||
     n.classList.contains("sbtn") || n.classList.contains("chips") ||
     n.classList.contains("actbtn") || n.classList.contains("cmbtn") ||
+    n.classList.contains("starbtn") ||
     n.classList.contains("sortby") || n.classList.contains("tchip") ||
     n.classList.contains("creason") ||
     n.classList.contains("sline") || n.classList.contains("fdate"))))
@@ -2382,6 +2394,13 @@ const PSEARCH = {};
 function chipPanel(items, groups, id,
                    sec = items[0]?.closest("details.l0")) {
   const col = () => STATE.collapsed || {};
+  // (in every section: its starred tickets, offered even with none)
+  groups = groups.concat([{
+    label: "Starred", key: v => "ST\u0001" + id + "\u0001" + v,
+    always: ["\u2605 starred"], values: d => {
+      const k = d.querySelector(":scope > .note")?.dataset.key;
+      return k && starred(k) ? ["\u2605 starred"] : [];
+    }}]);
   const more = !!sec && !("pool" in sec.dataset)
     && sfName(sec) !== "Tracked";
   const sf = more ? sectionFilter(sfName(sec)) : null;
@@ -4421,6 +4440,45 @@ function setup() {
       if (e.target.closest(".redev, a")) return;
       commentsToggle(line, m);
     };
+  });
+  // A star on the left of each ticket: on or off, the same for all its
+  // cards (kept with the other marks of the page)
+  const starShow = (b, k) => {
+    const on = starred(k);
+    b.textContent = on ? "\u2605" : "\u2606";
+    b.classList.toggle("on", on);
+    b.title = on ? "Starred: click to remove the star" : "Star " + k;
+  };
+  document.querySelectorAll("#content details.l1 > summary").forEach(s => {
+    const k = s.parentElement.querySelector(":scope > .note")?.dataset.key;
+    const tl = s.querySelector(":scope > a.tlink");
+    if (!k || !tl || s.querySelector(":scope > .starbtn")) return;
+    // (a span acting as a button: the chips put before the header's first
+    // button stay after the title)
+    const b = document.createElement("span");
+    b.className = "starbtn";
+    b.setAttribute("role", "button");
+    b.tabIndex = 0;
+    b.dataset.key = k;
+    starShow(b, k);
+    b.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      saveCollapsed("STAR\u0001" + k, starred(k) ? null : "on");
+      document.querySelectorAll(".starbtn").forEach(x => {
+        if (x.dataset.key === k) starShow(x, k);
+      });
+      // (the side list made again: its star; the page made again when a
+      // section shows its starred tickets only)
+      delete document.getElementById("ritems").dataset.sec;
+      navUpdate();
+      if (Object.entries(STATE.collapsed || {}).some(([x, v]) =>
+          x.startsWith("ST\u0001") && v === "on"))
+        setTimeout(() => reload(), 400);
+    };
+    b.onkeydown = e => {
+      if (e.key === "Enter" || e.key === " ") b.onclick(e);
+    };
+    tl.before(b);
   });
   // What is collapsed stays so, until a new event in it
   const col = STATE.collapsed || {};

@@ -342,6 +342,10 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   again. You can also mute or snooze a whole ticket.
 - **Beta warning**: printed at each start, and shown on the web page at
   the first visit until you click "I understand" (in that browser).
+- **Star a ticket**: the ☆ on the left of its title, ★ once starred, on
+  all its cards (kept with the page's other choices); a star for its dot
+  in the lists of tickets; each section's filters have "★ starred",
+  showing only its starred tickets.
 - **Mark a ticket as handled**: its events until then ask nothing. A
   ticket marked has a green "handled" button in its header and a green
   line saying since when, each removing the mark.

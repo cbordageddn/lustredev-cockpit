@@ -1072,3 +1072,12 @@ dialog.beta button { float: right; padding: 4px 14px; border-radius: 6px;
 /* A gone entry still tracked: where it is now */
 #changes .cgonen, #bgu .bgone { color: #8c959f; font-style: italic; }
 #changes .chip.cwoke { background: #fff8c5; color: #7d4e00; }
+/* The star of a ticket, on the left of its title */
+.starbtn { cursor: pointer; padding: 0 4px 0 0; user-select: none;
+  font-size: 16px; line-height: 1; color: #afb8c1; vertical-align: -1px; }
+.starbtn:hover { color: #bf8700; }
+.starbtn.on { color: #d4a72c; }
+.l1 > summary > .starbtn { order: 0; }
+/* A starred ticket in the lists of tickets: a star for its dot */
+.rstar { display: inline-block; width: 8px; flex: none; font-size: 12px;
+  line-height: 8px; text-align: center; }
