@@ -339,7 +339,7 @@ class Report(RenderMixin, LocalMixin, GerritMixin, JiraMixin, SectionsMixin):
             else:
                 what = "waiting for review"
             out.append(f"{self.change_name(n)} {what}"
-                       + (f" (answered {mine(n)})" if n in answered else ""))
+                       + (f" ({mine(n)})" if n in answered else ""))
         out += [f"answered on {self.change_name(ch)} {mine(ch)}"
                 for ch in answered if ch != "jira" and ch not in t.changes]
         if "jira" in answered:

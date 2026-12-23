@@ -2369,12 +2369,10 @@ function showChanges() {
     if (!box.querySelector(".crow")) box.hidden = true;
     else counts();
   };
-  // The reasons as chips: their category, change and reasons ("answered"
-  // left out of their dates)
-  const short = w => w.replace(/\(answered /g, "(");
+  // The reasons as chips: their category, change and reasons
   const why = w => el("span", "chip " + (
     /^(to answer|new comment|negative vote|commit not pushed|not pushed)|\s-\d/
-      .test(w) ? "cred" : /unresolved/.test(w) ? "cyel" : ""), short(w));
+      .test(w) ? "cred" : /unresolved/.test(w) ? "cyel" : ""), w);
   const reasons = (parts, into) => parts.forEach(([lbl, grps]) => {
     if (lbl) into.append(el("span", "cbr", lbl));
     grps.forEach(([num, whys]) => {
@@ -2392,7 +2390,7 @@ function showChanges() {
       return m;
     };
     const a = by(was || []), b = by(now || []);
-    const strip = w => short(w).replace(/\s*\([^)]*\)\s*$/, "");
+    const strip = w => w.replace(/\s*\([^)]*\)\s*$/, "");
     [...new Set([...a.keys(), ...b.keys()])].forEach(k => {
       const o = a.get(k) || [], n = b.get(k) || [];
       const gone = o.filter(w => !n.includes(w));
