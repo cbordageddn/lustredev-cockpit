@@ -506,8 +506,9 @@ class Report(RenderMixin, LocalMixin, GerritMixin, JiraMixin, SectionsMixin):
 
     def ticket_meta(self):
         """For the page's sorting and filters: {ticket: [priority, severity,
-        created, updated, assignee, status, resolved, reporter]} (JIRA's),
-        and the changes' {"change:N": ["", "", created, updated]}"""
+        created, updated, assignee, status, resolved, reporter, its sections
+        in the todo list, the kinds of its reasons there]} (JIRA's), and the
+        changes' {"change:N": ["", "", created, updated]}"""
         out = {k: [p, self.jira_severity.get(k, ""),
                    (self.jira_people.get(k) or ("", "", 0))[2],
                    self.jira_updated.get(k, 0),
@@ -521,6 +522,9 @@ class Report(RenderMixin, LocalMixin, GerritMixin, JiraMixin, SectionsMixin):
                                t.get("created", 0), 0, t["assignee"],
                                t["status"], t["resolved"],
                                t.get("reporter", "")])
+        # (where it is in the todo list, and why)
+        for k, v in out.items():
+            v.extend(self.todo_kinds(k))
         for n, u in self.change_updated.items():
             cr = self.change_created.get(n)
             out[f"change:{n}"] = ["", "", utc_epoch(cr) if cr else 0,

@@ -77,6 +77,18 @@ test("sources: any one chosen, they add up", () => {
   assert.ok(!api.bySources(i, {}));
 });
 
+test("filters: the ticket's sections and reasons in the todo list", () => {
+  const {api} = page({"LU-1": ["", "", 0, 0, "", "Open", false, "",
+                               ["Need my action", "Urgent"],
+                               ["new comment", "negative vote"]]});
+  const v = api.entryVals(entry({key: "LU-1", src: ["cc"]}));
+  const row = g => v.vals[api.FGROUPS.findIndex(([n]) => n === g)];
+  assert.deepEqual([...row("Todo state")], ["Need my action", "Urgent"]);
+  assert.deepEqual([...row("Todo reason")], ["new comment", "negative vote"]);
+  assert.ok(api.byFilters(v, {"Todo state": ["Urgent"]}, ""));
+  assert.ok(!api.byFilters(v, {"Todo reason": ["blocked"]}, ""));
+});
+
 test("sources: by hand, one of them, with subtasks and epic tickets", () => {
   const {api} = page();
   const s = {hand: ["LU-1", "LU-2"]};

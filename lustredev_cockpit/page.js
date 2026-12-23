@@ -2795,6 +2795,11 @@ const FGROUPS = [
     });
     return [...v];
   }],
+  // (its ticket in the todo list: its sections, the kinds of its reasons)
+  ["Todo state", d => (TICKETS[d.querySelector(":scope > .note")
+    ?.dataset.key || ""] || [])[8] || []],
+  ["Todo reason", d => (TICKETS[d.querySelector(":scope > .note")
+    ?.dataset.key || ""] || [])[9] || []],
   // (a change: on Gerrit; a ticket: in JIRA)
   ["Created", d => {
     const i = entrySources(d);

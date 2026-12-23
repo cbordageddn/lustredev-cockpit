@@ -258,8 +258,9 @@ last activity on them, in sections:
   tracked entries of its sources, what any of them brings (components on
   Gerrit and/or JIRA, the changes and tickets you commented on, reviewed,
   watched..., tickets and changes added by hand, those created lately),
-  then keeps those passing all its filters (state, ticket, branch, your
-  review or what you did on it: reviewed, commented, cc..., mine,
+  then keeps those passing all its filters (state, ticket, branch, its
+  ticket's sections in the todo list and the kinds of its reasons there,
+  your review or what you did on it: reviewed, commented, cc..., mine,
   created, a search). The = before a filter row turns into ≠ when
   clicked: its values are then left out ("Author ≠ me": the changes of
   the others). A component brings your changes too. The sources are each

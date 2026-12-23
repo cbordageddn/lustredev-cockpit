@@ -65,6 +65,38 @@ class SectionsMixin:
                 out[cur] += " " + x.strip()
         return ", ".join(dict.fromkeys(secs)), "\n".join(out)
 
+    def todo_kinds(self, key):
+        """The sections of the ticket KEY in the todo list (none: ["not in
+        the todo list"]) and the kinds of its reasons there: each without
+        its numbers and details ("new comment", "unresolved comments",
+        "commit not pushed", "waiting for review", "blocked"...)"""
+        st, why = self.todo_info(key)
+        kinds = []
+        for line in why.split("\n"):
+            cat, _, rest = line.partition(": ")
+            if cat == "blocked":
+                kinds.append("blocked")
+                continue
+            for r in rest.split("; "):
+                # (on an old patch set of another change, or a backport of
+                # an old one of its master change: by what it is)
+                if re.search(r"\bbased on \d+ ps\d+", r):
+                    kinds.append("based on an old patch set")
+                    continue
+                if re.search(r"\bfrom \d+ ps\d+", r):
+                    kinds.append("backport to update")
+                    continue
+                # (one kind for one or several: "unresolved comment")
+                r = re.sub(r"\bcomments\b", "comment",
+                           re.split(r"[(:]", r)[0])
+                words = [w for w in r.split() if not re.search(r"\d", w)]
+                while words and words[-1] in ("on", "of", "by", "from"):
+                    words.pop()
+                if words:
+                    kinds.append(" ".join(words))
+        return (st.split(", ") if st else ["not in the todo list"],
+                list(dict.fromkeys(kinds)))
+
     def wake_cause(self, key, mark):
         """What woke the snoozed ticket KEY (snoozed at MARK): the first
         thing after it, on the ticket or on one of its changes to review or
