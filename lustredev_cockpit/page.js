@@ -2018,9 +2018,29 @@ function threadHead(th, where, chip) {
   if (th.url) head.append(gerritLink(th.url));
   return head;
 }
-// A Gerrit message, compact: its patch set and votes as chips and its
-// count of comments on one line ("Patch Set 2: Code-Review-1", "(3
-// comments)"), its text under it, without its blank lines
+// The patch set of the Gerrit message of a LINE of the activity ("comment
+// ps3", "review ps5:") as a chip, its text the same (the line is known by
+// it)
+function psChip(line) {
+  const w = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const m = n.nodeValue.match(/\b(?:comment|review) (ps\d+)\b/);
+    if (!m) continue;
+    const at = m.index + m[0].length - m[1].length;
+    const ps = n.splitText(at);
+    ps.splitText(m[1].length);
+    const c = document.createElement("span");
+    c.className = "chip pschip";
+    c.title = "Patch set " + m[1].slice(2);
+    ps.replaceWith(c);
+    c.append(ps);
+    return;
+  }
+}
+// A Gerrit message, compact: its votes as chips and its count of comments
+// on one line ("Patch Set 2: Code-Review-1", "(3 comments)": its patch set
+// is on the line of the message), its text under it, without its blank
+// lines
 function messageHead(text) {
   const msg = document.createElement("div");
   msg.className = "cmsg";
@@ -2034,7 +2054,6 @@ function messageHead(text) {
     return c;
   };
   if (ps) {
-    top.append(chip("", "ps" + ps[1]));
     ps[2].split(/\s+/).filter(v => v).forEach(v => top.append(
       chip(/[+-]\d+$/.test(v) ? (/-\d+$/.test(v) ? "cred" : "cgrn") : "",
            v)));
@@ -4820,6 +4839,7 @@ function setup() {
     const rest = m ? line.textContent.trim().slice(m[0].length) : "";
     if (!m || /^(push|merged)/.test(rest)) return;
     line.classList.add("gline");
+    psChip(line);
     line.title = "Click to show the message and its comments";
     line.onclick = e => {
       if (e.target.closest(".redev, a")) return;
