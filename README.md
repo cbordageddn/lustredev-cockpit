@@ -251,7 +251,8 @@ last activity on them, in sections:
   on the page, what your own sections are made of).
 - **Your own pages** (the page menu, **+ New page**): each shows its own
   sections, and the default sections you add to it from the sections
-  menu (**+ Add "Need my action"**...; **✕ Remove from page** takes one
+  menu (its group **Add predefined section**: Need my action...; **✕
+  Remove from page** takes one
   out, the todo list keeping it).
 - **Your own sections** (on the page): made with **+ New section…** at
   the end of the sections menu, changed with their **Edit** button. Each takes the

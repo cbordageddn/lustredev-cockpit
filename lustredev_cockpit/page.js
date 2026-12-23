@@ -761,6 +761,7 @@ function hashRestore() {
 function jumpMenu() {
   const sel = document.getElementById("jump");
   sel.length = 1;
+  sel.querySelectorAll("optgroup").forEach(g => g.remove());
   document.querySelectorAll("details.l0").forEach((d, i) => {
     d.id = "sec" + i;
     const o = document.createElement("option");
@@ -778,15 +779,22 @@ function jumpMenu() {
     o.value = "\u0001new";
     o.textContent = "+ New section\u2026";
     sel.append(sep, o);
-    // (a page of mine: the default sections it does not show, to add)
-    if (curPage())
-      DEFSECS.filter(n => n !== "Tracked" && !pageDefaults().includes(n))
-        .forEach(n => {
-          const a = document.createElement("option");
-          a.value = "\u0001add:" + n;
-          a.textContent = "+ Add \u201c" + n + "\u201d";
-          sel.append(a);
-        });
+    // (a page of mine: the default sections it does not show, to add, in
+    // a group)
+    const add = curPage() ? DEFSECS.filter(n => n !== "Tracked"
+                                           && !pageDefaults().includes(n))
+      : [];
+    if (add.length) {
+      const g = document.createElement("optgroup");
+      g.label = "Add predefined section";
+      add.forEach(n => {
+        const a = document.createElement("option");
+        a.value = "\u0001add:" + n;
+        a.textContent = n;
+        g.append(a);
+      });
+      sel.append(g);
+    }
   }
   // The tickets, by name (their numbers in order), each with its title
   const list = document.getElementById("tjumps"), seen = {};
