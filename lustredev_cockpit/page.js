@@ -5201,12 +5201,34 @@ function setup() {
     line.classList.toggle("ignored", ignored.has(ignKey(line)));
     d.onclick = e => {
       e.preventDefault(); e.stopPropagation();
+      if (line.classList.contains("ignbusy")) return;
       const on = !line.classList.contains("ignored");
       const k = ignKey(line);
-      post("/ignore", {key: k, ignored: on}).then(() => {
+      const tk = k.split("|")[0];
+      // (said in the message after it: the event, short)
+      const ev = k.slice(tk.length + 1).replace(/\s+/g, " ");
+      const said = ev.length > 70 ? ev.slice(0, 70) + "\u2026" : ev;
+      // (ignored or considered again, then the page made again; the
+      // message after it, in the corner, saying it with a Cancel doing the
+      // other, and so on)
+      const toggle = v => post("/ignore", {key: k, ignored: v}).then(() => {
         STATE.ignored = STATE.ignored.filter(x => x !== k);
-        if (on) STATE.ignored.push(k);
-        reload();
+        if (v) STATE.ignored.push(k);
+        ACTED = tk;
+        return reload();
+      });
+      const undo = v => ({
+        head: (v ? "Ignored on " : "Considered again on ") + tk + ": "
+          + said,
+        cancel: v ? "ignore" : "consider again",
+        f: () => { UNDO = undo(!v); return toggle(!v); }});
+      // (under way: said on the event at once)
+      // (by its style: its text, which makes its key, unchanged)
+      line.classList.add("ignbusy");
+      d.dataset.wait = on ? " ignoring\u2026" : " considering again\u2026";
+      UNDO = undo(on);
+      toggle(on).catch(() => {
+        line.classList.remove("ignbusy"); UNDO = null;
       });
     };
   });

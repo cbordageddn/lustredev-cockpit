@@ -1087,3 +1087,7 @@ dialog.beta button { float: right; padding: 4px 14px; border-radius: 6px;
 #rail #rtitle { overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; min-width: 0; }
 .cmpac .cmpe { color: #8c959f; font-size: 12px; }
+/* A red event being ignored (or considered again): said until done */
+.line.ignbusy { opacity: .6; }
+.line.ignbusy .redev::after { content: attr(data-wait); color: #57606a;
+  font-style: italic; font-size: 12px; }
