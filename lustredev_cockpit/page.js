@@ -433,7 +433,8 @@ function rawSnapshot(root) {
     let secs = [sumText(l0.querySelector(":scope > summary"))
       .replace(/^# /, "")];
     // (a page of mine: its sections only)
-    if (curPage() && secs[0] !== "Tracked") return;
+    if (curPage() && secs[0] !== "Tracked"
+        && !pageDefaults().includes(secs[0])) return;
     if (secs[0] === "Tracked") {
       const i = entrySources(d);
       secs = defs.filter(s => bySources(i, s)).map(s => s.name);
@@ -747,6 +748,15 @@ function jumpMenu() {
     o.value = "\u0001new";
     o.textContent = "+ New section\u2026";
     sel.append(sep, o);
+    // (a page of mine: the default sections it does not show, to add)
+    if (curPage())
+      DEFSECS.filter(n => n !== "Tracked" && !pageDefaults().includes(n))
+        .forEach(n => {
+          const a = document.createElement("option");
+          a.value = "\u0001add:" + n;
+          a.textContent = "+ Add \u201c" + n + "\u201d";
+          sel.append(a);
+        });
   }
   // The tickets, by name (their numbers in order), each with its title
   const list = document.getElementById("tjumps"), seen = {};
@@ -795,6 +805,14 @@ function jump(sel) {
     sel.value = "";
     currentSection();
     sectionDialog();
+    return;
+  }
+  // (a default section added to the page shown: the page made again)
+  if (sel.value.startsWith("\u0001add:")) {
+    const n = sel.value.slice(5);
+    sel.value = "";
+    setPageDefaults(curPage(), pageDefaults().concat(n));
+    flushCollapsed().then(() => reload());
     return;
   }
   const d = document.getElementById(sel.value);
@@ -1255,6 +1273,11 @@ function pageMenu() {
           secs.forEach(x => { if (x.page === name) x.page = n; });
           saveCollapsed("CSECTIONS", JSON.stringify(secs));
         }
+        const defs = pageDefaults(name);
+        if (defs.length) {
+          setPageDefaults(n, defs);
+          setPageDefaults(name, null);
+        }
         const col = STATE.collapsed || {};
         const auto = col["UI\u0001auto:" + name];
         if (auto !== undefined) {
@@ -1282,6 +1305,7 @@ function pageMenu() {
         const secs = mySections().filter(s => (s.page || "") !== name);
         saveCollapsed("CSECTIONS", secs.length ? JSON.stringify(secs)
                       : null);
+        setPageDefaults(name, null);
         flushCollapsed().then(() => {
           if (cur === name) location.href = "/"; else pageMenu();
         });
@@ -2637,6 +2661,24 @@ function myPages() {
 }
 const curPage = () => new URLSearchParams(location.search).get("page")
   || "";
+// The default sections of my pages ({page: [names]}: those it shows too),
+// and the names of the default sections (as made, before a page of mine
+// keeps its own)
+function pageDefaults(page = curPage()) {
+  try {
+    return JSON.parse((STATE.collapsed || {}).CPAGEDEF || "{}")[page]
+      || [];
+  } catch (e) { return []; }
+}
+function setPageDefaults(page, names) {
+  let all = {};
+  try { all = JSON.parse((STATE.collapsed || {}).CPAGEDEF || "{}"); }
+  catch (e) {}
+  if (names && names.length) all[page] = names; else delete all[page];
+  saveCollapsed("CPAGEDEF", Object.keys(all).length ? JSON.stringify(all)
+                : null);
+}
+let DEFSECS = [];
 const onPage = s => (s.page || "") === curPage();
 function mySections() {
   let l;
@@ -2872,20 +2914,38 @@ function customSections() {
     .find(d => sumText(d.querySelector(":scope > summary")) === "# Tracked");
   if (!pool) return;
   pool.dataset.pool = "1";
-  // (a page of mine: the main sections out of it)
+  // (a page of mine: the main sections out of it, but those it shows)
+  DEFSECS = [...document.querySelectorAll("#content > details.l0")]
+    .filter(d => d !== pool).map(sfName);
   if (curPage())
     document.querySelectorAll("#content > details.l0").forEach(d => {
-      if (d !== pool) d.remove();
+      if (d !== pool && !pageDefaults().includes(sfName(d))) d.remove();
     });
   let at = pool;
   // (a page of mine with no section yet: said)
-  if (curPage() && !mySections().some(onPage)) {
+  if (curPage() && !mySections().some(onPage) && !pageDefaults().length) {
     const p = document.createElement("p");
     p.className = "pempty";
-    p.textContent = "This page has no section yet: add one with the + "
-      + "beside the sections menu.";
+    p.textContent = "This page has no section yet: add one with \u201c+ "
+      + "New section\u2026\u201d or a default one, in the sections menu.";
     pool.before(p);
   }
+  // (a default section on a page of mine: a button taking it out)
+  if (curPage())
+    document.querySelectorAll("#content > details.l0").forEach(d => {
+      if (d === pool || d.dataset.mine) return;
+      const name = sfName(d);
+      if (!pageDefaults().includes(name)) return;
+      const b = button("\u2715 Remove from page", "Show " + name
+        + " no longer on this page (it stays on the todo list)", e => {
+          e.preventDefault(); e.stopPropagation();
+          setPageDefaults(curPage(), pageDefaults()
+            .filter(x => x !== name));
+          flushCollapsed().then(() => reload());
+        });
+      b.classList.add("sbtn");
+      d.querySelector(":scope > summary").append(b);
+    });
   mySections().filter(onPage).forEach(s => {
     const c = pool.cloneNode(true);
     c.dataset.mine = s.name;

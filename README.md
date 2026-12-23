@@ -249,6 +249,10 @@ last activity on them, in sections:
   current patch set, or asked again after a -1).
 - **Tracked**: tickets, changes and components followed (in the terminal;
   on the page, what your own sections are made of).
+- **Your own pages** (the page menu, **+ New page**): each shows its own
+  sections, and the default sections you add to it from the sections
+  menu (**+ Add "Need my action"**...; **✕ Remove from page** takes one
+  out, the todo list keeping it).
 - **Your own sections** (on the page): made with **+ New section…** at
   the end of the sections menu, changed with their **Edit** button. Each takes the
   tracked entries of its sources, what any of them brings (components on
@@ -451,7 +455,7 @@ In `~/.cache/lustredev-cockpit/`, written from the web page:
 | `branch-points.json` | The Gerrit project of each backport branch, when it left master, and which master commits it holds, from Gerrit |
 | `handled.json` | The tickets marked as handled |
 | `tracked.json` | The tickets and changes no longer tracked ("no"), and the components whose backports are followed (`bpcomponent:`) |
-| `collapsed.json` | The collapsed parts, the filters, your own sections (`CSECTIONS`) and pages (`CPAGES`) |
+| `collapsed.json` | The collapsed parts, the filters, your own sections (`CSECTIONS`), pages (`CPAGES`) and the default sections of each (`CPAGEDEF`) |
 | `timings.json` | How long the last runs took, for the progress shown |
 | `details-*.json` | Gerrit and JIRA details, fetched again only when their change or ticket was updated |
 | `responses-gerrit.json`, `responses-jira.json` | The last answers of Gerrit and JIRA, by request, used when they cannot be reached (dropped after 30 days without being received again) |
