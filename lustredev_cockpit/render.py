@@ -310,10 +310,10 @@ class RenderMixin:
                                               for ts in any_ts)
 
     def old_failure(self, e):
-        """Whether an event is a failed test of a patch set no longer the
-        current one"""
-        m = re.match(r"(\d+) (?:Maloo: )?comment ps(\d+) - Failed enforced",
-                     e.text)
+        """Whether an event is a failed test, or a retest asked, of a patch
+        set no longer the current one"""
+        m = re.match(r"(\d+) (?:\S+: )?comment ps(\d+) - (?:Failed enforced"
+                     r"|retesting )", e.text)
         if not m:
             return False
         ps = self.change_ps.get(m.group(1))

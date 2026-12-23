@@ -410,3 +410,35 @@ class Actions(unittest.TestCase):
                          (False, "exit 3", "hi\n"))
         self.assertRegex(err.getvalue(), r"\[x LU-1\] hi\n")
         self.assertRegex(err.getvalue(), r"\[x LU-1\] exit 3\n")
+
+
+class Retests(unittest.TestCase):
+    """A retest asked to Autotest, in the activity of the change"""
+
+    def msg(self, ts, ps, author, text):
+        return {"ts": ts, "patch_set": ps, "author": author,
+                "message": f"Patch Set {ps}:\n\n{text}", "notice": "",
+                "said": "", "bot": False}
+
+    def test_shown(self):
+        r = report()
+        r.change_ps = {"100": (5,)}
+        r.messages = {"100": [
+            self.msg(1000, 4, "Autotest", "Onyx Autotest retesting "
+                     "review-ldiskfs session on el9."),
+            self.msg(2000, 5, "Autotest", "Trevis Autotest retesting "
+                     "enforced review-dne-zfs-part-2 session on el10.2 for "
+                     "build 1 patch 5. Requested by Patrickbot because of "
+                     "LU-21648."),
+            self.msg(3000, 5, "Autotest", "Something else from Autotest")]}
+        ev = r.gerrit_events("100")
+        self.assertEqual([t for _, t in ev], [
+            "Autotest: comment ps5 - retesting enforced "
+            "review-dne-zfs-part-2 (Trevis), requested by Patrickbot "
+            "because of LU-21648",
+            "Autotest: comment ps4 - retesting review-ldiskfs (Onyx)"])
+        # (that of an older patch set: as its failures, not shown)
+        old = types.SimpleNamespace(text="100 " + ev[1][1])
+        new = types.SimpleNamespace(text="100 " + ev[0][1])
+        self.assertTrue(r.old_failure(old))
+        self.assertFalse(r.old_failure(new))

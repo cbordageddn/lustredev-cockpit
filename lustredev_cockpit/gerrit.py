@@ -35,6 +35,13 @@ def backport_from(message):
     return (lc.group(1) if lc else None, m.group(1))
 
 
+# A retest asked to Autotest: the lab, enforced or not, the session, and
+# who asked it and why
+RETEST_RE = re.compile(r"^(\w+) Autotest retesting (enforced |non-enforced )?"
+                       r"(\S+) session.*?(?:Requested by ([^\n]*))?$",
+                       re.M)
+
+
 class GerritMixin:
     def gerrit(self):
         """A Gerrit client per thread"""
@@ -101,7 +108,8 @@ class GerritMixin:
 
     def gerrit_events(self, num):
         """(epoch, "author: text") per message of anyone but a bot with no
-        vote, and of Maloo's failed enforced tests; newest first"""
+        vote, of Maloo's failed enforced tests and of the retests asked;
+        newest first"""
         out = []
         for m in self.messages.get(num, []):
             lines = m["message"].split("\n")
@@ -110,7 +118,11 @@ class GerritMixin:
             # when shown)
             failed = (m["author"] == "Maloo" and re.search(
                 r"^Failed enforced test", m["message"], re.M))
-            if not (m["author"] == self.me or failed or m["notice"]
+            # A retest asked (by a bot, by someone), said in short: the
+            # session, where, who asked and why (as a failure, kept for the
+            # current patch set only)
+            retest = RETEST_RE.search(m["message"])
+            if not (m["author"] == self.me or failed or retest or m["notice"]
                     or not BOTS_RE.search(m["author"])
                     or re.search(r"[A-Za-z]+[+-][0-9]|(^|\s)-[A-Z][A-Za-z-]+$",
                                  first)):
@@ -119,7 +131,12 @@ class GerritMixin:
                             and not re.search(r"^\(\d+ comments?\)$", ln))
             # (a notice in a comment: its text)
             text = text or m["said"]
-            if len(text) > 100:
+            if retest:
+                lab, kind, session, why = retest.groups()
+                text = (f"retesting {kind or ''}{session} ({lab})"
+                        + (f", requested by {why.strip().rstrip('.')}"
+                           if why else ""))
+            elif len(text) > 100:
                 text = text[:100] + "..."
             nc = re.search(r"\((\d+) comments?\)", m["message"])
             ps = m["patch_set"]
