@@ -447,7 +447,10 @@ details:not([open]) > summary .fdate { display: inline; }
 .gline:hover { background: #eef3fb; }
 .cbox { margin: .2em 0 .5em 6ch; padding: .3em .6em; background: #fff;
          border-left: 3px solid #00838f; white-space: pre-wrap; }
-.cmsg { margin-bottom: .4em; }
+.cmsg { margin-bottom: .2em; white-space: normal; }
+.cmtop { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.cmtop .cmcount { color: #57606a; font-size: 12.5px; }
+.cmtext { white-space: pre-wrap; margin-top: 2px; }
 .chead { color: #555; font-weight: bold; margin-top: .3em; }
 .chead.cunres { color: #c62828; }
 .creply { font-weight: normal; color: #888; }

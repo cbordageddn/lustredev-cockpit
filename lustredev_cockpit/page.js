@@ -1898,9 +1898,7 @@ function commentsToggle(line, m, keep) {
       box.textContent = "Message not found on Gerrit.";
       return;
     }
-    const msg = document.createElement("div");
-    msg.className = "cmsg"; msg.textContent = r.message;
-    box.append(msg, replyBar(line, m[2], null));
+    box.append(messageHead(r.message), replyBar(line, m[2], null));
     r.comments.forEach(c => {
       const h = document.createElement("div");
       const t = document.createElement("div");
@@ -2019,6 +2017,44 @@ function threadHead(th, where, chip) {
                      "Its thread is not resolved"));
   if (th.url) head.append(gerritLink(th.url));
   return head;
+}
+// A Gerrit message, compact: its patch set and votes as chips and its
+// count of comments on one line ("Patch Set 2: Code-Review-1", "(3
+// comments)"), its text under it, without its blank lines
+function messageHead(text) {
+  const msg = document.createElement("div");
+  msg.className = "cmsg";
+  const top = document.createElement("div");
+  top.className = "cmtop";
+  let rest = text;
+  const ps = rest.match(/^Patch Set (\d+):[ \t]*(.*)/);
+  const chip = (cls, t) => {
+    const c = document.createElement("span");
+    c.className = "chip " + cls; c.textContent = t;
+    return c;
+  };
+  if (ps) {
+    top.append(chip("", "ps" + ps[1]));
+    ps[2].split(/\s+/).filter(v => v).forEach(v => top.append(
+      chip(/[+-]\d+$/.test(v) ? (/-\d+$/.test(v) ? "cred" : "cgrn") : "",
+           v)));
+    rest = rest.slice(ps[0].length);
+  }
+  const nc = rest.match(/^\s*\((\d+ comments?)\)\s*$/m);
+  if (nc) {
+    const n = document.createElement("span");
+    n.className = "cmcount"; n.textContent = nc[1];
+    top.append(n);
+    rest = rest.replace(nc[0], "\n");
+  }
+  rest = rest.replace(/\n\s*\n+/g, "\n").trim();
+  if (top.childNodes.length) msg.append(top);
+  if (rest) {
+    const t = document.createElement("div");
+    t.className = "cmtext"; t.textContent = rest;
+    msg.append(t);
+  }
+  return msg;
 }
 // A link to a comment on Gerrit
 function gerritLink(url) {
