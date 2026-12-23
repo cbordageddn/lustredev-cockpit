@@ -16,7 +16,8 @@ const part = (from, to) => {
   return js.slice(a, a + b);
 };
 const code = part(/^function rawChanges/m, /^\/\/ The page shown: what/m)
-  + part(/^function mySections/m, /^\/\/ My sections, made before/m);
+  + part(/^function mySections/m, /^\/\/ My sections, made before/m)
+  + part(/^\/\/ The severities said at the start/m, /^function threadCard/m);
 
 const DAY = 86400, NOW = Date.now() / 1000;
 
@@ -35,7 +36,8 @@ function page(tickets = {}, changes = {}) {
                sumText: s => s ? s.title : "", saveCollapsed: () => {}};
   vm.createContext(ctx);
   vm.runInContext(code + "\n;this.api = {bySources, byFilters, entryVals,"
-                  + " entrySources, FGROUPS, rawChanges, mySections};", ctx);
+                  + " entrySources, FGROUPS, rawChanges, mySections, SEVERITY_RE,"
+                  + " SEVERITIES};", ctx);
   return ctx;
 }
 
@@ -247,4 +249,22 @@ test("background updates: new, gone, moved, other reason, activity", () => {
     .map(r => [r.k, r.kind]));
   assert.deepEqual(kinds, {B: "gone", C: "moved", D: "reason",
                            E: "activity", F: "new"});
+});
+
+test("comments: the severity said first, and its color", () => {
+  const {api} = page();
+  const sev = t => {
+    const m = t.match(api.SEVERITY_RE);
+    return m ? [m[1].toLowerCase(), api.SEVERITIES[m[1].toLowerCase()]]
+      : null;
+  };
+  assert.deepEqual(sev("(minor) x"), ["minor", "cyel"]);
+  assert.deepEqual(sev("[major] y"), ["major", "cred"]);
+  assert.deepEqual(sev("(Defect) z"), ["defect", "cred"]);
+  assert.deepEqual(sev("(suggestion) a"), ["suggestion", "gsev-rem"]);
+  assert.deepEqual(sev("  (style)  Console"), ["style", ""]);
+  // (a source, not a severity; a longer word)
+  for (const t of ["[Marc Bot] x", "(AI-generated) x", "(minorly) x",
+                   "x (minor)"])
+    assert.equal(sev(t), null);
 });

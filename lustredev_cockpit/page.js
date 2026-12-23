@@ -1935,8 +1935,15 @@ function commentsToggle(line, m, keep) {
 // ({author, date, message, url, bot, reply_to}), each with an avatar (a
 // bot's purple, mine green), its author, its date and its text (a
 // severity said first, "(minor)", as a chip); then BAR (its replies)
-const SEVERITY_RE = new RegExp("^\\s*\\((minor|major|critical|blocker|defect|nit|"
-  + "nitpick|suggestion|question|info)\\)\\s*", "i");
+// The severities said at the start of a comment, "(minor)" or "[major]",
+// and their colors: red, yellow, blue (a remark) or grey (of form)
+const SEVERITIES = {defect: "cred", major: "cred", critical: "cred",
+                    blocking: "cred", blocker: "cred", minor: "cyel",
+                    suggestion: "gsev-rem", question: "gsev-rem",
+                    observation: "gsev-rem", info: "gsev-rem",
+                    style: "", nit: "", nitpick: "", typo: ""};
+const SEVERITY_RE = new RegExp("^\\s*[([](" + Object.keys(SEVERITIES).join("|")
+                               + ")[)\\]]\\s*", "i");
 function threadCard(th, comments, bar, where) {
   const card = document.createElement("div");
   const state = th.resolved ? "res" : th.defect ? "def" : "unres";
@@ -1982,8 +1989,8 @@ function threadCard(th, comments, bar, where) {
     const t = document.createElement("div");
     t.className = "gtht";
     const sev = (c.message || "").match(SEVERITY_RE);
-    if (sev) t.append(chip("gsev gsev-" + sev[1].toLowerCase(), sev[1]),
-                      " ");
+    if (sev) t.append(chip("gsev " + SEVERITIES[sev[1].toLowerCase()],
+                           sev[1].toLowerCase()), " ");
     inline(t, sev ? c.message.slice(sev[0].length) : c.message || "");
     body.append(t);
     row.append(av, body);

@@ -486,10 +486,7 @@ details:not([open]) > summary .fdate { display: inline; }
   overflow-wrap: anywhere; }
 .gtht code { background: #eaeef2; border-radius: 4px; padding: 0 4px;
   font-size: 12.5px; }
-.chip.gsev-major, .chip.gsev-critical, .chip.gsev-blocker,
-.chip.gsev-defect {
-  background: #ffebe9;
-  color: #cf222e; }
+.chip.gsev-rem { background: #ddf4ff; color: #0550ae; }
 .gthbar { padding: 2px 10px 6px 46px; margin: 0; }
 .allign::after { content: "  (all red events ignored)"; color: #888;
                   font-weight: normal; }
