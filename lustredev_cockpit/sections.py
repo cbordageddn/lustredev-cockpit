@@ -34,6 +34,37 @@ class SectionsMixin:
                 f"snoozed until something new (after "
                 f"{self.fmt(ig.get('mark', 0))})")
 
+    def todo_info(self, key):
+        """Where the ticket KEY is in the todo list made last, and why: its
+        sections (its main one first; Tracked left out, Urgent last) and its
+        reasons there, one line per category ("master: ..."), its Blocked
+        line too"""
+        secs = [s for s in getattr(self, "ticket_sections", {}).get(key, [])
+                if s != "Tracked"]
+        if any(subject_key(u["subject"]) == key
+               for u in getattr(self, "urgent_items", [])):
+            secs.append("Urgent")
+        lines = [ANSI_RE.sub("", x)
+                 for x in getattr(self, "ticket_lines", {}).get(key, [])]
+        out, cur, inside = [], None, False
+        for x in lines:
+            m = re.match(r"^  (\w[\w ]*):\s*(.*)$", x)
+            if m:
+                inside = m.group(1) == "Reason"
+                if m.group(1) == "Blocked" and m.group(2):
+                    out.append("blocked: " + m.group(2))
+                cur = None
+                continue
+            if not inside:
+                continue
+            m = re.match(r"^    (\S[^:]*):\s+(.*)$", x)
+            if m and not x.startswith("     "):
+                cur = len(out)
+                out.append(f"{m.group(1)}: {m.group(2).strip()}")
+            elif cur is not None and x.strip():
+                out[cur] += " " + x.strip()
+        return ", ".join(dict.fromkeys(secs)), "\n".join(out)
+
     def wake_cause(self, key, mark):
         """What woke the snoozed ticket KEY (snoozed at MARK): the first
         thing after it, on the ticket or on one of its changes to review or

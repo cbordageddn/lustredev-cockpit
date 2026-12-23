@@ -4399,8 +4399,10 @@ function actionHelp(label, where) {
   return "Script is ~/.config/lustredev-cockpit/actions/" + id + ".sh\n"
     + "Special variables: TICKET_NUM, TICKET_TITLE, TICKET_STATUS, "
     + "TICKET_ASSIGNEE, TICKET_JIRA_URL, TICKET_GERRIT_URL, "
-    + "TICKET_GERRIT_URLS (one per line), TICKET_DIR, REASON (the reasons "
-    + "said where its button is, one per line)"
+    + "TICKET_GERRIT_URLS (one per line), TICKET_DIR, TICKET_TODO_STATE "
+    + "(its sections in the todo list, its main one first), "
+    + "TICKET_TODO_REASON (its reasons there, one line per category), "
+    + "REASON (the reasons said where its button is, one per line)"
     + (where !== "ticket" ? ", CHANGE_NUM, CHANGE_URL, CHANGE_BRANCH, "
        + "CHANGE_SUBJECT, CHANGE_STATUS, CHANGE_OWNER" : "") + ".";
 }

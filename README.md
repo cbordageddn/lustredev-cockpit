@@ -383,7 +383,9 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   script (one on the tickets and one on the changes, say); a new label
   renames them all, and their script. A script gets `TICKET_NUM`, `TICKET_TITLE`, `TICKET_STATUS`,
   `TICKET_ASSIGNEE`, `TICKET_JIRA_URL`, `TICKET_GERRIT_URL`,
-  `TICKET_GERRIT_URLS`, `TICKET_DIR`, `REASON` (the reasons where its
+  `TICKET_GERRIT_URLS`, `TICKET_DIR`, `TICKET_TODO_STATE` (its sections
+  in the todo list), `TICKET_TODO_REASON` (its reasons there, one line
+  per category), `REASON` (the reasons where its
   button is, one per line) and, on a change, `CHANGE_NUM`, `CHANGE_URL`,
   `CHANGE_BRANCH`, `CHANGE_SUBJECT`, `CHANGE_STATUS`, `CHANGE_OWNER`.
 - **See a commit**: the "Commit" button of a change (in the Git/Gerrit

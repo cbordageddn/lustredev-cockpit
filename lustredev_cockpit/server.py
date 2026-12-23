@@ -1122,6 +1122,11 @@ def serve(o):
                     env = (rep.action_env(key, change or None) if rep
                            else {"TICKET_NUM": key})
                     env["REASON"] = str(data.get("reason") or "")
+                    # (where the ticket is in the todo list, and why)
+                    if rep and hasattr(rep, "todo_info"):
+                        st, why = rep.todo_info(key)
+                        env["TICKET_TODO_STATE"] = st
+                        env["TICKET_TODO_REASON"] = why
                     # (a button on a change: its change, whichever action
                     # shares the script)
                     if rep and change:
