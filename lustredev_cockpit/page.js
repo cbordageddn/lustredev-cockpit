@@ -131,7 +131,8 @@ function settingsDialog() {
       const box = document.createElement("div");
       box.className = "actlist";
       const WHERE = [["ticket", "on each ticket"],
-                     ["change", "on each change"]];
+                     ["change", "on each change"],
+                     ["review", "on each change to review"]];
       // (two actions of one label: one script, named by actionId as the
       // server names it)
       const same = (x, y) => actionId(x.label) === actionId(y.label);
@@ -141,11 +142,22 @@ function settingsDialog() {
           row.className = "actrow";
           const lb = document.createElement("input");
           lb.value = a.label; lb.size = 10; lb.placeholder = "label";
-          // (a label already given: its script, shared)
-          lb.oninput = () => { a.label = lb.value; };
+          lb.title = "Its label (a new one renames its script, for all the "
+            + "actions sharing it)";
+          // (renamed: with all the actions of its script, the script
+          // renamed with them; a label of another script: that one shared)
           lb.onchange = () => {
-            const o = acts.find(x => x !== a && same(x, a));
-            if (o) { a.script = o.script; draw(); }
+            const was = {label: a.label}, to = {label: lb.value.trim()};
+            if (!to.label) { lb.value = a.label; return; }
+            const group = acts.filter(x => same(x, was));
+            const o = acts.find(x => !group.includes(x) && same(x, to));
+            if (o) {
+              if (!confirm("\u201c" + to.label + "\u201d is the label of "
+                           + "another action: share its script (this one's "
+                           + "lost)?")) { lb.value = a.label; return; }
+              group.forEach(x => { x.label = to.label; x.script = o.script; });
+            } else group.forEach(x => { x.label = to.label; });
+            draw();
           };
           const where = document.createElement("select");
           WHERE.forEach(([v, t]) => {
@@ -170,9 +182,9 @@ function settingsDialog() {
           const said = document.createElement("span");
           said.className = "sstate";
           const shared = acts.filter(x => same(x, a)).length;
-          said.textContent = (n ? n + " line" + (n > 1 ? "s" : "")
-            : "empty (no button)") + (shared > 1 ? ", shared by "
-              + shared + " actions" : "");
+          said.textContent = actionId(a.label) + ".sh, " + (n ? n + " line"
+            + (n > 1 ? "s" : "") : "empty (no button)") + (shared > 1
+              ? ", shared by " + shared + " actions" : "");
           const del = button("\u2715", "Delete this action", e => {
             e.preventDefault();
             if (!confirm("Delete the action \u201c" + a.label + "\u201d?"))
@@ -4329,7 +4341,7 @@ function actionHelp(label, where) {
     + "TICKET_ASSIGNEE, TICKET_JIRA_URL, TICKET_GERRIT_URL, "
     + "TICKET_GERRIT_URLS (one per line), TICKET_DIR, REASON (the reasons "
     + "said where its button is, one per line)"
-    + (where === "change" ? ", CHANGE_NUM, CHANGE_URL, CHANGE_BRANCH, "
+    + (where !== "ticket" ? ", CHANGE_NUM, CHANGE_URL, CHANGE_BRANCH, "
        + "CHANGE_SUBJECT, CHANGE_STATUS, CHANGE_OWNER" : "") + ".";
 }
 // The buttons of the actions (set in the settings): on each ticket (its
@@ -4370,6 +4382,14 @@ function actionButtons() {
     acts.filter(a => a.where === "ticket").forEach(a => {
       const b = mk(a, "Run \u201c" + a.label + "\u201d for " + key,
                    () => run(a, key, ch ? ch[1] : "", reasons()));
+      if (at) at.before(b); else sum.append(b);
+    });
+    // (a change to review: its own actions, for its change)
+    const rn = d.dataset.card && /^To review/.test(sfName(
+      d.closest("details.l0") || d)) && changeOf(d);
+    if (rn) acts.filter(a => a.where === "review").forEach(a => {
+      const b = mk(a, "Run \u201c" + a.label + "\u201d for " + rn,
+                   () => run(a, key, rn, reasons()));
       if (at) at.before(b); else sum.append(b);
     });
     // (the changes of its branch boxes)

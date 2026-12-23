@@ -844,8 +844,9 @@ def serve(o):
                             acts = [{"id": str(a["id"]),
                                      "label": str(a["label"]).strip()
                                      or "run",
-                                     "where": ("change" if a["where"]
-                                               == "change" else "ticket"),
+                                     "where": (a["where"] if a["where"]
+                                               in ("change", "review")
+                                               else "ticket"),
                                      "script": str(a["script"])}
                                     for a in acts if str(a["script"]).strip()]
                             if not all(re.match(r"^[A-Za-z0-9_-]+$",

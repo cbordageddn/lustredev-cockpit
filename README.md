@@ -372,11 +372,12 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   clears them too. Your own sections have it too, on the entries their
   own filters (Edit) keep.
 - **Run an action**: buttons set in Settings > Actions, each with its
-  label, its place (on each ticket, or on each change: its row in the
-  branch boxes) and its script, kept in
-  `~/.config/lustredev-cockpit/actions/<label>.sh` (`actions.json` lists
-  them). Actions of the same label share their script (one on the
-  tickets and one on the changes, say). A script gets `TICKET_NUM`, `TICKET_TITLE`, `TICKET_STATUS`,
+  label, its place (on each ticket; on each change: its row in the
+  branch boxes; or on each change to review: its card in To review) and
+  its script, kept in `~/.config/lustredev-cockpit/actions/<label>.sh`
+  (`actions.json` lists them). Actions of the same label share their
+  script (one on the tickets and one on the changes, say); a new label
+  renames them all, and their script. A script gets `TICKET_NUM`, `TICKET_TITLE`, `TICKET_STATUS`,
   `TICKET_ASSIGNEE`, `TICKET_JIRA_URL`, `TICKET_GERRIT_URL`,
   `TICKET_GERRIT_URLS`, `TICKET_DIR`, `REASON` (the reasons where its
   button is, one per line) and, on a change, `CHANGE_NUM`, `CHANGE_URL`,
