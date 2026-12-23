@@ -268,6 +268,28 @@ class TestFailures(unittest.TestCase):
                   self.change([passed]), self.change(ps=4)):
             self.assertEqual(r.test_failed("100"), {})
 
+    def test_retest_ended(self):
+        """A retest that failed again: no longer retesting, though Maloo's
+        queue still lists it, as complete"""
+        from lustredev_cockpit import gerrit
+        retest = {"patch_set": 3, "ts": 2000, "author": "Autotest",
+                  "message": "retesting enforced review-ldiskfs session"}
+        again = {"patch_set": 3, "ts": 3000, "author": "Maloo",
+                 "message": self.MSG}
+        r = self.change([retest, again], vote=-1)
+        r.change_revs = {"100": ({"abc": 3}, 3, "")}
+        rows = {"Complete": [], "Running": ["review-ldiskfs"]}
+        for status, queued in rows.items():
+            client = mock.Mock()
+            client.get_test_queues.return_value = [
+                {"test_group": "review-ldiskfs", "status": status}]
+            with mock.patch.object(gerrit, "MalooClient",
+                                   return_value=client), \
+                    mock.patch.object(gerrit, "maloo_config"):
+                r.do_maloo_queue()
+            self.assertEqual(sorted(r.maloo_queue.get("100", ())), queued)
+            self.assertEqual(r.retesting("100"), bool(queued))
+
 
 class WaitedBy(unittest.TestCase):
     def test_inverse(self):

@@ -1415,6 +1415,11 @@ class GerritMixin:
                 if r:
                     self.period_comments[num] = r
 
+    # The statuses of the sessions of Maloo's test queue that have ended
+    # (the others, Queued, Waiting, Testing, Running..., to be run)
+    MALOO_ENDED = re.compile(r"^(complete|completed|done|finished|aborted|"
+                             r"cancell?ed|failed|error|timed? ?out)$", re.I)
+
     def do_maloo_queue(self, nums=None):
         """The test sessions in Maloo's test queue of my open changes (of
         NUMS) with a negative vote of Maloo on their current patch set: a
@@ -1454,8 +1459,11 @@ class GerritMixin:
                 return n, []
         with ThreadPoolExecutor(WORKERS) as pool:
             for n, rows in pool.map(queue, todo):
+                # (the queue keeps the sessions run: those ended left out)
+                ended = self.MALOO_ENDED.match
                 groups = {r.get("test_group") for r in rows
-                          if r.get("test_group")}
+                          if r.get("test_group")
+                          and not ended(str(r.get("status") or ""))}
                 if groups:
                     self.maloo_queue[n] = groups
 
