@@ -303,6 +303,9 @@ CONFIG_FILE = os.path.join(CONFIG_DIR, "config.ini")
 # list ({id, label, where: "ticket" or "change"}) and their scripts
 ACTIONS_FILE = os.path.join(CONFIG_DIR, "actions.json")
 ACTIONS_DIR = os.path.join(CONFIG_DIR, "actions")
+# Where the output of an action goes: nowhere (said only when it fails at
+# once), the terminal of the server, or the page
+ACTION_OUTPUTS = ("none", "terminal", "page")
 
 
 def script_ext(script):
@@ -331,7 +334,7 @@ def action_ids(acts):
 
 
 def read_actions():
-    """The actions: [{id, label, where, script}]"""
+    """The actions: [{id, label, where, script, output}]"""
     try:
         with open(ACTIONS_FILE) as f:
             acts = json.load(f)
@@ -345,7 +348,9 @@ def read_actions():
         except (OSError, KeyError):
             continue
         out.append({"id": a["id"], "label": a.get("label") or "run",
-                    "where": a.get("where") or "ticket", "script": script})
+                    "where": a.get("where") or "ticket", "script": script,
+                    "output": (a.get("output") if a.get("output")
+                               in ACTION_OUTPUTS else "none")})
     # (those of before, named otherwise: renamed after their labels)
     if [a["id"] for a in out] != action_ids(out):
         write_actions(out)
@@ -377,7 +382,9 @@ def write_actions(acts):
             os.remove(os.path.join(ACTIONS_DIR, f))
     tmp = ACTIONS_FILE + ".tmp"
     with open(tmp, "w") as f:
-        json.dump([{k: a[k] for k in ("id", "label", "where")}
+        json.dump([{"id": a["id"], "label": a["label"],
+                    "where": a["where"],
+                    "output": a.get("output") or "none"}
                    for a in acts], f, indent=1)
     os.replace(tmp, ACTIONS_FILE)
 

@@ -200,17 +200,19 @@ function settingsDialog() {
             e.preventDefault();
             scriptEditor(dlg, "Action \u201c" + (a.label || "?") + "\u201d",
                          actionHelp(a.label, a.where, a.script), a.script,
-                         v => {
+                         (v, o) => {
                            // (that of all the actions of its label)
                            acts.filter(x => same(x, a))
-                             .forEach(x => { x.script = v; });
+                             .forEach(x => { x.script = v; x.output = o; });
                            draw();
-                         });
+                         }, a.output || "none");
           });
           const said = document.createElement("span");
           said.className = "sstate";
           const shared = acts.filter(x => same(x, a)).length;
           said.textContent = actionId(a.label) + scriptExt(a.script) + ", "
+            + ({terminal: "output in the terminal, ",
+                page: "output in the page, "}[a.output] || "")
             + (n ? n + " line"
             + (n > 1 ? "s" : "") : "empty (no button)") + (shared > 1
               ? ", shared by " + shared + " actions" : "");
@@ -229,7 +231,7 @@ function settingsDialog() {
             let n = 1;
             while (acts.some(a => a.id === "a" + n)) n++;
             acts.push({id: "a" + n, label: "", where: "ticket",
-                       script: LANGS[l]});
+                       script: LANGS[l], output: "none"});
             draw();
             box.querySelector(".actrow:last-of-type input").focus();
           });
@@ -319,8 +321,12 @@ function settingsDialog() {
 }
 // The editor of a script of the settings: in place of the settings in
 // their window DLG (LABEL, HINT), from TEXT; Done gives the text to DONE,
-// both back to the settings (saved with them)
-function scriptEditor(dlg, label, hint, text, done) {
+// both back to the settings (saved with them); OUTPUT (an action's): where
+// its output goes, given to DONE too
+const OUTPUTS = [["none", "not kept (shown only when it fails at once)"],
+                 ["terminal", "in the terminal running lustredev-cockpit"],
+                 ["page", "in the page (a box at the corner)"]];
+function scriptEditor(dlg, label, hint, text, done, output = null) {
   const kept = [...dlg.children];
   kept.forEach(c => { c.hidden = true; });
   const box = document.createElement("div");
@@ -342,15 +348,33 @@ function scriptEditor(dlg, label, hint, text, done) {
     box.remove();
     kept.forEach(c => { c.hidden = false; });
   };
+  let out = null;
+  if (output !== null) {
+    out = document.createElement("select");
+    out.title = "Where the output of the script goes when it runs";
+    OUTPUTS.forEach(([v, t]) => {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = t;
+      out.append(o);
+    });
+    out.value = output || "none";
+  }
   const ok = button("Done", "Back to the settings, the script kept (saved "
                     + "with them)", e => {
-    e.preventDefault(); done(ta.value); back();
+    e.preventDefault(); done(ta.value, out ? out.value : null); back();
   });
   const no = button("Cancel", "Back to the settings, the script unchanged",
                     e => { e.preventDefault(); back(); });
   const bar = document.createElement("p");
   bar.append(ok, " ", no);
-  box.append(h, p, ta, bar);
+  box.append(h, p);
+  if (out) {
+    const r = document.createElement("p");
+    r.className = "soutput";
+    r.append("Its output: ", out);
+    box.append(r);
+  }
+  box.append(ta, bar);
   dlg.append(box);
   // (at its start)
   ta.setSelectionRange(0, 0);
@@ -4562,10 +4586,54 @@ function actionButtons() {
     });
   });
 }
+// (a run whose output goes to the page: followed in the box until it ends
+// and its output is read, the box kept until closed)
+let actFollow = 0;
 function actionSaid(what, r) {
   document.getElementById("actmsg")?.remove();
   const m = document.createElement("div");
   m.id = "actmsg";
+  const follow = ++actFollow;
+  if (r.ok && r.run) {
+    const h = document.createElement("div");
+    h.className = "aok"; h.textContent = "\u25b6 " + what;
+    const sub = document.createElement("span");
+    sub.className = "sub"; sub.textContent = " running\u2026";
+    const x = button("\u00d7", "Close", () => { actFollow++; m.remove(); });
+    x.className = "jx";
+    h.append(sub, x);
+    h.style.display = "flex"; h.style.alignItems = "baseline";
+    h.style.gap = "4px";
+    const o = document.createElement("pre");
+    o.textContent = "";
+    m.append(h, o);
+    document.body.append(m);
+    let at = 0;
+    const poll = () => {
+      if (follow !== actFollow) return;
+      fetch("/action-output?run=" + r.run + "&from=" + at)
+        .then(x => x.ok ? x.json() : null).then(d => {
+          if (!d || follow !== actFollow) return;
+          if (d.text) {
+            const end = o.scrollTop + o.clientHeight >= o.scrollHeight - 4;
+            o.textContent += d.text;
+            if (end) o.scrollTop = o.scrollHeight;
+          }
+          at = d.next;
+          if (d.code === null) { setTimeout(poll, 1000); return; }
+          // (ended: what it wrote last read once more)
+          h.className = d.code ? "aerr" : "aok";
+          sub.textContent = d.code ? " failed (exit " + d.code + ")"
+            : " done";
+          if (!o.textContent) o.textContent = "(no output)";
+          fetch("/action-output?run=" + r.run + "&from=" + at)
+            .then(x => x.ok ? x.json() : null)
+            .then(e => { if (e && e.text) o.textContent += e.text; });
+        }).catch(() => setTimeout(poll, 3000));
+    };
+    poll();
+    return;
+  }
   const h = document.createElement("div");
   h.className = r.ok ? "aok" : "aerr";
   h.textContent = r.ok ? "\u25b6 " + what : "\u2715 " + what + " failed";

@@ -348,3 +348,43 @@ class Actions(unittest.TestCase):
             common.write_actions(acts)
             self.assertEqual(sorted(f for f in os.listdir(d)
                                     if f != "a.json"), ["py.sh", "sh.sh"])
+
+    def script(self, text):
+        import tempfile
+        f = os.path.join(tempfile.mkdtemp(), "s.sh")
+        with open(f, "w") as o:
+            o.write(text)
+        os.chmod(f, 0o755)
+        return f
+
+    def test_output_page(self):
+        """Its output kept for the page, read from an offset"""
+        from lustredev_cockpit.server import run_action, run_output
+        f = self.script("#!/bin/bash\necho one\nsleep 2.5\necho \"$T\"\n")
+        r = run_action(f, {"T": "two"}, "page", "x LU-1")
+        self.assertTrue(r["ok"], r)
+        first = run_output(r["run"], 0)
+        self.assertEqual(first["text"], "one\n")
+        self.assertIsNone(first["code"])
+        for _ in range(50):
+            d = run_output(r["run"], first["next"])
+            if d["code"] is not None:
+                break
+            time.sleep(0.1)
+        self.assertEqual((d["text"], d["code"]), ("two\n", 0))
+        self.assertIsNone(run_output("nope", 0))
+
+    def test_output_terminal(self):
+        """Its output in the terminal of the server, each line tagged; a
+        failure at once still said with its output"""
+        import io
+        from lustredev_cockpit.server import run_action
+        err = io.StringIO()
+        with mock.patch("sys.stderr", err):
+            r = run_action(self.script("#!/bin/bash\necho hi\nexit 3\n"),
+                           {}, "terminal", "x LU-1")
+            time.sleep(0.3)
+        self.assertEqual((r["ok"], r["error"], r["output"]),
+                         (False, "exit 3", "hi\n"))
+        self.assertRegex(err.getvalue(), r"\[x LU-1\] hi\n")
+        self.assertRegex(err.getvalue(), r"\[x LU-1\] exit 3\n")

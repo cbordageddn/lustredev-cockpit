@@ -386,7 +386,11 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   `~/.config/lustredev-cockpit/actions/<label>.sh` or `<label>.py`
   (`actions.json` lists them); its first line says its language
   (`#!/usr/bin/env python3`), a Python one reads the variables in
-  `os.environ`. Actions of the same label share their
+  `os.environ`. Its edit window says where its output goes: not kept
+  (shown only when it fails within 2 s), in the terminal running
+  lustredev-cockpit (each line after the time, the action and the
+  ticket), or in the page (a box at the corner, filled as it writes,
+  kept until closed). Actions of the same label share their
   script (one on the tickets and one on the changes, say); a new label
   renames them all, and their script. A script gets `TICKET_NUM`, `TICKET_TITLE`, `TICKET_STATUS`,
   `TICKET_ASSIGNEE`, `TICKET_JIRA_URL`, `TICKET_GERRIT_URL`,

@@ -19,7 +19,7 @@ from .common import (
     REPORT_TICKET, Store, TICKET_RE, backport_branches,
     backport_lists, component_of, components, entry_regex, ignored_dict,
     ignored_store, notes_lists, read_actions, save_config, tilde, utc_epoch,
-    warn, write_actions, action_path, MAX_CREATED_DAYS)
+    warn, write_actions, action_path, MAX_CREATED_DAYS, ACTION_OUTPUTS)
 from .page import section_text, text_to_html, ticket_text
 from .report import Report
 from .tools import GerritCommentsClient, HAVE_TOOLS
@@ -183,15 +183,97 @@ def change_comments(rep, num, date, author):
             "comments": out}
 
 
-def run_action(script, env):
+# The runs of the actions whose output goes to the page: {run: {"text",
+# "start" (the length dropped from the start of the text), "code" (None
+# while it runs)}}, the last ones only
+RUNS = {}
+RUNS_LOCK = threading.Lock()
+RUNS_KEPT = 20
+RUN_TEXT = 100000
+
+
+def run_output(rid, since):
+    """What the run RID has written from the offset SINCE: {"text", "next"
+    (the offset after it), "code"} (None: no such run)"""
+    with RUNS_LOCK:
+        run = RUNS.get(rid)
+        if run is None:
+            return None
+        text = run["text"][max(0, since - run["start"]):]
+        return {"text": text, "next": run["start"] + len(run["text"]),
+                "code": run["code"]}
+
+
+def follow_action(script, env, output, tag):
+    """The script run as run_action does, its output followed: to the
+    terminal of the server (OUTPUT "terminal", each line after the time
+    and TAG) or kept for the page ("page": its run in the answer)"""
+    try:
+        p = subprocess.Popen([script], env=env, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT,
+                             start_new_session=True)
+    except OSError as e:
+        return {"ok": False, "error": str(e), "output": ""}
+    run = {"text": "", "start": 0, "code": None}
+    with RUNS_LOCK:
+        rid = str(max(map(int, RUNS), default=0) + 1)
+        if output == "page":
+            RUNS[rid] = run
+            for k in sorted(RUNS, key=int)[:-RUNS_KEPT]:
+                del RUNS[k]
+
+    def say(line):
+        print(f"{time.strftime('%H:%M:%S')} [{tag}] {line}",
+              file=sys.stderr, flush=True)
+
+    def read():
+        # (until the end of its output: that of what it started too)
+        for line in iter(p.stdout.readline, b""):
+            s = line.decode(errors="replace")
+            with RUNS_LOCK:
+                run["text"] += s
+                cut = len(run["text"]) - RUN_TEXT
+                if cut > 0:
+                    run["text"] = run["text"][cut:]
+                    run["start"] += cut
+            if output == "terminal":
+                say(s.rstrip("\n"))
+        p.stdout.close()
+
+    def wait():
+        code = p.wait()
+        with RUNS_LOCK:
+            run["code"] = code
+        if output == "terminal":
+            say(f"exit {code}" if code else "done")
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    threading.Thread(target=wait, daemon=True).start()
+    try:
+        code = p.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        code = 0
+    if code:
+        reader.join(1)
+        with RUNS_LOCK:
+            text = run["text"][-2000:]
+        return {"ok": False, "error": f"exit {code}", "output": text}
+    return {"ok": True, "run": rid} if output == "page" else {"ok": True}
+
+
+def run_action(script, env, output="none", tag=""):
     """The script of a ticket's button run for a ticket, detached, with its
     details ENV (TICKET_NUM...): {"ok", "error", "output"} (its error and
-    output when it fails within 2 s). Not in the tmux session of the
-    server: its variables left out (else tmux commands act on that
+    output when it fails within 2 s), its output elsewhere as OUTPUT says
+    (follow_action; TAG: the action and what for). Not in the tmux session
+    of the server: its variables left out (else tmux commands act on that
     session)"""
-    out = tempfile.TemporaryFile()
     base = {k: v for k, v in os.environ.items()
             if k not in ("TMUX", "TMUX_PANE")}
+    if output in ("terminal", "page"):
+        return follow_action(script, {**base, **env}, output, tag)
+    out = tempfile.TemporaryFile()
     try:
         p = subprocess.Popen([script], env={**base, **env},
                              stdin=subprocess.DEVNULL, stdout=out,
@@ -567,6 +649,19 @@ def serve(o):
                                        "email": a.get("email", "")})
                 self.send_json({"people": people})
                 return
+            if url.path == "/action-output":
+                # What a run of an action has written, from an offset
+                q = parse_qs(url.query)
+                try:
+                    r = run_output(q.get("run", [""])[0],
+                                   int(q.get("from", ["0"])[0]))
+                except ValueError:
+                    r = None
+                if r is None:
+                    self.send_error(404)
+                else:
+                    self.send_json(r)
+                return
             if url.path == "/components":
                 # For my sections (by their open changes), or for the
                 # backports (by their commits on master since the branch
@@ -847,7 +942,11 @@ def serve(o):
                                      "where": (a["where"] if a["where"]
                                                in ("change", "review")
                                                else "ticket"),
-                                     "script": str(a["script"])}
+                                     "script": str(a["script"]),
+                                     "output": (a.get("output")
+                                                if a.get("output")
+                                                in ACTION_OUTPUTS
+                                                else "none")}
                                     for a in acts if str(a["script"]).strip()]
                             if not all(re.match(r"^[A-Za-z0-9_-]+$",
                                                 a["id"]) for a in acts):
@@ -1131,7 +1230,9 @@ def serve(o):
                     # shares the script)
                     if rep and change:
                         env.update(rep.change_env(change))
-                    self.send_json(run_action(action_path(act["id"]), env))
+                    self.send_json(run_action(
+                        action_path(act["id"]), env, act["output"],
+                        f"{act['label']} {change or key}"))
                 elif path == "/refresh-ticket":
                     # One ticket gathered again (less complete than a whole
                     # refresh), the page made again
