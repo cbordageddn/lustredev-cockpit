@@ -311,3 +311,40 @@ class Commit(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Actions(unittest.TestCase):
+    """The scripts of the actions, in bash or in Python"""
+
+    def test_python_script(self):
+        import tempfile
+        from lustredev_cockpit import common
+        from lustredev_cockpit.server import run_action
+        d = tempfile.mkdtemp()
+        out = os.path.join(tempfile.mkdtemp(), "out")
+        py = ("#!/usr/bin/env python3\nimport os\n"
+              f"open({out!r}, 'w').write(os.environ['TICKET_NUM'])\n")
+        with mock.patch.object(common, "ACTIONS_DIR", d), \
+                mock.patch.object(common, "ACTIONS_FILE",
+                                  os.path.join(d, "a.json")):
+            common.write_actions([
+                {"label": "Py", "where": "ticket", "script": py},
+                {"label": "sh", "where": "ticket", "script": "#!/bin/bash"}])
+            self.assertEqual(sorted(f for f in os.listdir(d)
+                                    if f != "a.json"), ["py.py", "sh.sh"])
+            acts = common.read_actions()
+            self.assertEqual([a["script"] for a in acts],
+                             [py, "#!/bin/bash\n"])
+            r = run_action(common.action_path("py"), {"TICKET_NUM": "LU-1"})
+            self.assertTrue(r["ok"], r)
+            for _ in range(50):
+                if os.path.exists(out):
+                    break
+                time.sleep(0.1)
+            with open(out) as f:
+                self.assertEqual(f.read(), "LU-1")
+            # (bash now: its .py gone)
+            acts[0]["script"] = "#!/bin/bash\n"
+            common.write_actions(acts)
+            self.assertEqual(sorted(f for f in os.listdir(d)
+                                    if f != "a.json"), ["py.sh", "sh.sh"])

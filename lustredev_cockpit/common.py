@@ -305,9 +305,21 @@ ACTIONS_FILE = os.path.join(CONFIG_DIR, "actions.json")
 ACTIONS_DIR = os.path.join(CONFIG_DIR, "actions")
 
 
-def action_path(aid):
-    """The script of the action AID"""
-    return os.path.join(ACTIONS_DIR, f"{aid}.sh")
+def script_ext(script):
+    """The extension of a script by its first line: ".py" for Python (as
+    "#!/usr/bin/env python3"), else ".sh" """
+    first = script.split("\n", 1)[0]
+    return ".py" if re.match(r"#!.*\bpython", first) else ".sh"
+
+
+def action_path(aid, script=None):
+    """The script of the action AID: named after its language when its
+    text SCRIPT is given, else the one there (.sh or .py)"""
+    base = os.path.join(ACTIONS_DIR, aid)
+    if script is not None:
+        return base + script_ext(script)
+    return next((base + e for e in (".sh", ".py")
+                 if os.path.exists(base + e)), base + ".sh")
 
 
 def action_ids(acts):
@@ -349,7 +361,7 @@ def write_actions(acts):
         a["id"] = aid
     keep = set()
     for a in acts:
-        path = action_path(a["id"])
+        path = action_path(a["id"], a["script"])
         # (a label's script: once, that of its first action)
         if os.path.basename(path) in keep:
             continue
@@ -361,7 +373,7 @@ def write_actions(acts):
         os.chmod(tmp, 0o755)
         os.replace(tmp, path)
     for f in os.listdir(ACTIONS_DIR):
-        if f.endswith(".sh") and f not in keep:
+        if f.endswith((".sh", ".py")) and f not in keep:
             os.remove(os.path.join(ACTIONS_DIR, f))
     tmp = ACTIONS_FILE + ".tmp"
     with open(tmp, "w") as f:

@@ -136,6 +136,20 @@ function settingsDialog() {
       // (two actions of one label: one script, named by actionId as the
       // server names it)
       const same = (x, y) => actionId(x.label) === actionId(y.label);
+      // (its language: by its first line, changed by a menu; a script
+      // with nothing else yet: the other one's start in its place)
+      const LANGS = {bash: "#!/bin/bash\n",
+                     python: "#!/usr/bin/env python3\nimport os\n\n"
+                       + "ticket = os.environ.get(\"TICKET_NUM\", \"\")\n"};
+      const setLang = (a, l) => {
+        const lines = a.script.split("\n");
+        if (Object.values(LANGS).some(t => a.script.trim() === t.trim())
+            || !a.script.trim()) a.script = LANGS[l];
+        else if (lines[0].startsWith("#!"))
+          a.script = [LANGS[l].split("\n")[0], ...lines.slice(1)]
+            .join("\n");
+        else a.script = LANGS[l].split("\n")[0] + "\n" + a.script;
+      };
       const draw = () => {
         box.replaceChildren(...acts.map((a, i) => {
           const row = document.createElement("div");
@@ -167,12 +181,26 @@ function settingsDialog() {
           });
           where.value = a.where;
           where.onchange = () => { a.where = where.value; };
+          const lang = document.createElement("select");
+          lang.title = "The language of its script (its first line)";
+          [["bash", "bash"], ["python", "Python"]].forEach(([v, t]) => {
+            const o = document.createElement("option");
+            o.value = v; o.textContent = t;
+            lang.append(o);
+          });
+          lang.value = scriptExt(a.script) === ".py" ? "python" : "bash";
+          lang.onchange = () => {
+            acts.filter(x => same(x, a))
+              .forEach(x => setLang(x, lang.value));
+            draw();
+          };
           const n = a.script.trim() ? a.script.trimEnd().split("\n").length
             : 0;
           const ed = button("Edit\u2026", "Edit its script", e => {
             e.preventDefault();
             scriptEditor(dlg, "Action \u201c" + (a.label || "?") + "\u201d",
-                         actionHelp(a.label, a.where), a.script, v => {
+                         actionHelp(a.label, a.where, a.script), a.script,
+                         v => {
                            // (that of all the actions of its label)
                            acts.filter(x => same(x, a))
                              .forEach(x => { x.script = v; });
@@ -182,7 +210,8 @@ function settingsDialog() {
           const said = document.createElement("span");
           said.className = "sstate";
           const shared = acts.filter(x => same(x, a)).length;
-          said.textContent = actionId(a.label) + ".sh, " + (n ? n + " line"
+          said.textContent = actionId(a.label) + scriptExt(a.script) + ", "
+            + (n ? n + " line"
             + (n > 1 ? "s" : "") : "empty (no button)") + (shared > 1
               ? ", shared by " + shared + " actions" : "");
           const del = button("\u2715", "Delete this action", e => {
@@ -191,19 +220,20 @@ function settingsDialog() {
               return;
             acts.splice(i, 1); draw();
           });
-          row.append(lb, where, ed, said, del);
+          row.append(lb, where, lang, ed, said, del);
           return row;
         }));
-        const add = button("+ Add an action", "", e => {
-          e.preventDefault();
-          let n = 1;
-          while (acts.some(a => a.id === "a" + n)) n++;
-          acts.push({id: "a" + n, label: "", where: "ticket",
-                     script: "#!/bin/bash\n"});
-          draw();
-          box.querySelector(".actrow:last-of-type input").focus();
-        });
-        box.append(add);
+        const adder = (l, t) => button("+ Add " + t + " action",
+          "A new action, its script in " + t, e => {
+            e.preventDefault();
+            let n = 1;
+            while (acts.some(a => a.id === "a" + n)) n++;
+            acts.push({id: "a" + n, label: "", where: "ticket",
+                       script: LANGS[l]});
+            draw();
+            box.querySelector(".actrow:last-of-type input").focus();
+          });
+        box.append(adder("bash", "a bash"), " ", adder("python", "a Python"));
       };
       draw();
       td.append(box);
@@ -4444,10 +4474,16 @@ function changeLinks() {
 // makes it)
 const actionId = label => label.toLowerCase().replace(/[^a-z0-9_-]+/g, "-")
   .replace(/^-+|-+$/g, "") || "action";
-function actionHelp(label, where) {
-  const id = actionId(label);
-  return "Script is ~/.config/lustredev-cockpit/actions/" + id + ".sh\n"
-    + "Special variables: TICKET_NUM, TICKET_TITLE, TICKET_STATUS, "
+// The extension of a script by its first line (as the server names it)
+const scriptExt = s => /^#!.*\bpython/.test(s.split("\n")[0]) ? ".py"
+  : ".sh";
+function actionHelp(label, where, script = "") {
+  const id = actionId(label), py = scriptExt(script) === ".py";
+  return "Script is ~/.config/lustredev-cockpit/actions/" + id
+    + scriptExt(script) + " (Python with a first line as "
+    + "\u201c#!/usr/bin/env python3\u201d, else bash)\n"
+    + (py ? "Variables in os.environ: " : "Special variables: ")
+    + "TICKET_NUM, TICKET_TITLE, TICKET_STATUS, "
     + "TICKET_ASSIGNEE, TICKET_JIRA_URL, TICKET_GERRIT_URL, "
     + "TICKET_GERRIT_URLS (one per line), TICKET_DIR, TICKET_TODO_STATE "
     + "(its sections in the todo list, its main one first), "

@@ -380,8 +380,12 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
 - **Run an action**: buttons set in Settings > Actions, each with its
   label, its place (on each ticket; on each change: its row in the
   branch boxes; or on each change to review: its card in To review) and
-  its script, kept in `~/.config/lustredev-cockpit/actions/<label>.sh`
-  (`actions.json` lists them). Actions of the same label share their
+  its script, in bash or in Python (**+ Add a bash action**, **+ Add a
+  Python action**, or its language changed in its row), kept in
+  `~/.config/lustredev-cockpit/actions/<label>.sh` or `<label>.py`
+  (`actions.json` lists them); its first line says its language
+  (`#!/usr/bin/env python3`), a Python one reads the variables in
+  `os.environ`. Actions of the same label share their
   script (one on the tickets and one on the changes, say); a new label
   renames them all, and their script. A script gets `TICKET_NUM`, `TICKET_TITLE`, `TICKET_STATUS`,
   `TICKET_ASSIGNEE`, `TICKET_JIRA_URL`, `TICKET_GERRIT_URL`,
