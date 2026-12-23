@@ -740,7 +740,7 @@ details.rbox .kv > .lbl { width: 5.5em; font-weight: 600; color: #57606a; }
   max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 /* The list of the tickets of the section, under its n/N in the bar */
 .tnav { position: relative; }
-#tlist { position: absolute; top: calc(100% + 4px); left: 0; width: 560px;
+#tlist { position: fixed; width: 560px;
   max-height: 70vh; overflow: auto; background: #fff;
   border: 1px solid #d0d7de; border-radius: 8px; z-index: 20;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .15); font-size: 13px;

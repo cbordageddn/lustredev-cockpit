@@ -1463,12 +1463,18 @@ function jumpWidth() {
       };
       return r;
     }));
+    // (in the window under the n/N, out of its box, which clips)
+    const r = document.getElementById("tnav").getBoundingClientRect();
     tl.hidden = false;
+    tl.style.top = (r.bottom + 4) + "px";
+    tl.style.left = Math.max(4, Math.min(r.left, window.innerWidth
+                                          - tl.offsetWidth - 8)) + "px";
     tl.querySelector(".pi.sel")?.scrollIntoView({block: "nearest"});
   };
   document.addEventListener("click", e => {
     if (!e.target.closest("#tlist")) tl.hidden = true;
   });
+  window.addEventListener("scroll", () => { tl.hidden = true; });
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") tl.hidden = true;
   });
