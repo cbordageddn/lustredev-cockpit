@@ -397,7 +397,8 @@ last 7, 14 or 30 days is at `/?report=DAYS`, a ticket alone at
   `TICKET_GERRIT_URLS`, `TICKET_DIR`, `TICKET_TODO_STATE` (its sections
   in the todo list), `TICKET_TODO_REASON` (its reasons there, one line
   per category), `REASON` (the reasons where its
-  button is, one per line) and, on a change, `CHANGE_NUM`, `CHANGE_URL`,
+  button is, one per line), `ACTION_TARGET` (what its button is on:
+  `ticket`, `change` or `review`) and, on a change, `CHANGE_NUM`, `CHANGE_URL`,
   `CHANGE_BRANCH`, `CHANGE_SUBJECT`, `CHANGE_STATUS`, `CHANGE_OWNER`.
 - **See a commit**: the "Commit" button of a change (in the Git/Gerrit
   tab, or in the header of a change's card, as those to review) opens its current patch set's message and files, asked to Gerrit

@@ -28,6 +28,17 @@ class Server(unittest.TestCase):
         with open(env["XDG_CONFIG_HOME"] + "/lustredev-cockpit/config.ini",
                   "w") as f:
             f.write("[defaults]\nrepo =\nreports =\n")
+        # (an action on the tickets and on the changes to review, one
+        # script: it writes what it is run for)
+        conf = env["XDG_CONFIG_HOME"] + "/lustredev-cockpit"
+        cls.out = cls.tmp.name + "/target"
+        os.makedirs(conf + "/actions")
+        with open(conf + "/actions/go.sh", "w") as f:
+            f.write(f'#!/bin/bash\necho "$ACTION_TARGET" >> {cls.out}\n')
+        os.chmod(conf + "/actions/go.sh", 0o755)
+        with open(conf + "/actions.json", "w") as f:
+            json.dump([{"id": "go", "label": "go", "where": w}
+                       for w in ("ticket", "review")], f)
         cls.proc = subprocess.Popen(
             [sys.executable, TOOL, "-J", "-G", "-p", "0"], env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -84,6 +95,22 @@ class Server(unittest.TestCase):
         self.assertEqual(self.note({
             "Content-Type": "application/json",
             "Origin": "https://evil.example"}), 403)
+
+    def test_action_target(self):
+        """What the button of an action is on, when actions share its
+        script: as it says"""
+        h = {"Content-Type": "application/json",
+             "Origin": f"http://localhost:{self.port}"}
+        for w in ("review", "ticket"):
+            self.assertEqual(self.ask("POST", "/action", json.dumps(
+                {"key": "LU-1", "id": "go", "where": w}), h), 200)
+        for _ in range(50):
+            if os.path.exists(self.out) and len(open(self.out).read()
+                                                .split()) == 2:
+                break
+            time.sleep(0.1)
+        with open(self.out) as f:
+            self.assertEqual(f.read().split(), ["review", "ticket"])
 
     def test_post_not_json(self):
         # (what another site may send without asking: a form, a text)

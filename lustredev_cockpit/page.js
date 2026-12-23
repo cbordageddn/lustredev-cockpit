@@ -4520,7 +4520,8 @@ function actionHelp(label, where, script = "") {
     + "TICKET_GERRIT_URLS (one per line), TICKET_DIR, TICKET_TODO_STATE "
     + "(its sections in the todo list, its main one first), "
     + "TICKET_TODO_REASON (its reasons there, one line per category), "
-    + "REASON (the reasons said where its button is, one per line)"
+    + "REASON (the reasons said where its button is, one per line), "
+    + "ACTION_TARGET (what its button is on: ticket, change or review)"
     + (where !== "ticket" ? ", CHANGE_NUM, CHANGE_URL, CHANGE_BRANCH, "
        + "CHANGE_SUBJECT, CHANGE_STATUS, CHANGE_OWNER" : "") + ".";
 }
@@ -4532,7 +4533,7 @@ function actionButtons() {
   const acts = ((STATE.settings || {}).actions || [])
     .filter(a => a.script.trim());
   const run = (a, key, change, reason) => post("/action", {
-    key, id: a.id, change: change || "", reason})
+    key, id: a.id, where: a.where, change: change || "", reason})
     .then(r => actionSaid(a.label + " " + (change || key), r));
   const mk = (a, title, f) => {
     const b = button("\u25b6 " + a.label, title, e => {

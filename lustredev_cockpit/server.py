@@ -1211,8 +1211,13 @@ def serve(o):
                     # of its card, or of the row of a branch box), with the
                     # reason said there
                     change = str(data.get("change") or "")
-                    act = next((a for a in read_actions()
-                                if a["id"] == str(data.get("id"))), None)
+                    # (of the actions sharing its script, that of the button:
+                    # by where it is)
+                    acts = [a for a in read_actions()
+                            if a["id"] == str(data.get("id"))]
+                    act = next((a for a in acts
+                                if a["where"] == data.get("where")),
+                               acts[0] if acts else None)
                     if (not act or not TICKET_RE.match(key)
                             or change and not change.isdigit()):
                         self.send_error(400)
@@ -1221,6 +1226,9 @@ def serve(o):
                     env = (rep.action_env(key, change or None) if rep
                            else {"TICKET_NUM": key})
                     env["REASON"] = str(data.get("reason") or "")
+                    # (what its button is on: a ticket, a change of its
+                    # branch boxes, a change to review)
+                    env["ACTION_TARGET"] = act["where"]
                     # (where the ticket is in the todo list, and why)
                     if rep and hasattr(rep, "todo_info"):
                         st, why = rep.todo_info(key)
