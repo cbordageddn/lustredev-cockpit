@@ -77,6 +77,22 @@ test("sources: any one chosen, they add up", () => {
   assert.ok(!api.bySources(i, {}));
 });
 
+test("sources: created in an interval of days", () => {
+  const at = d => new Date(d + "T12:00:00").getTime() / 1000;
+  const {api} = page({"LU-1": ["", "", at("2026-12-05")],
+                      "change:7": ["", "", at("2026-12-15")]});
+  const t = {src: [], key: "LU-1", ticket: "LU-1"};
+  const c = {src: [], key: "7", ticket: "LU-1"};
+  const j = (a, b) => ({jfrom: a, jto: b});
+  assert.ok(api.bySources(t, j("2026-12-01", "2026-12-05")));
+  assert.ok(!api.bySources(t, j("2026-12-06", "2026-12-31")));
+  assert.ok(!api.bySources(t, j("2026-11-01", "2026-12-04")));
+  assert.ok(api.bySources(t, j("2026-12-01", "")));
+  // (the change by Gerrit's date, not the ticket's)
+  assert.ok(api.bySources(c, {gfrom: "2026-12-10", gto: "2026-12-20"}));
+  assert.ok(!api.bySources(c, {gfrom: "2026-12-01", gto: "2026-12-09"}));
+});
+
 test("filters: the ticket's sections and reasons in the todo list", () => {
   const {api} = page({"LU-1": ["", "", 0, 0, "", "Open", false, "",
                                ["Need my action", "Urgent"],

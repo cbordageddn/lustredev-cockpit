@@ -19,7 +19,7 @@ from .common import (
     REPORT_TICKET, Store, TICKET_RE, backport_branches,
     backport_lists, component_of, components, entry_regex, ignored_dict,
     ignored_store, notes_lists, read_actions, save_config, tilde, utc_epoch,
-    warn, write_actions, action_path)
+    warn, write_actions, action_path, MAX_CREATED_DAYS)
 from .page import section_text, text_to_html, ticket_text
 from .report import Report
 from .tools import GerritCommentsClient, HAVE_TOOLS
@@ -1089,7 +1089,7 @@ def serve(o):
                     words = [str(k) for k in data.get("words") or []]
                     days = [data.get(k) or 0 for k in ("jdays", "gdays")]
                     if "rep" not in cache or not all(
-                            isinstance(d, int) and 0 <= d <= 366
+                            isinstance(d, int) and 0 <= d <= MAX_CREATED_DAYS
                             for d in days) or not all(
                             k.isdigit() or TICKET_RE.match(k) for k in hand
                             ) or not all(name.match(k)

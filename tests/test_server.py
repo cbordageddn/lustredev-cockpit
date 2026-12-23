@@ -2,6 +2,7 @@
 is missed (python3 -m unittest, from the lustredev-cockpit directory)"""
 
 import json
+import time
 import os
 import types
 import unittest
@@ -10,7 +11,8 @@ from unittest import mock
 from helpers import ME, report, sections, ticket, tracked_line
 
 from lustredev_cockpit import jira as jira_mod
-from lustredev_cockpit.common import sections_used
+from lustredev_cockpit.common import (
+    MAX_CREATED_DAYS, interval_days, sections_used)
 
 DAY = 86400
 
@@ -222,6 +224,17 @@ class SectionsUsed(unittest.TestCase):
         self.assertEqual(u["words"], {"lnet"})
         self.assertEqual(u["hand"], {"LU-1"})
         self.assertEqual((u["jdays"], u["gdays"]), (30, 0))
+
+    def test_interval(self):
+        """An interval: gathered from its first day"""
+        day = time.strftime("%Y-%m-%d", time.localtime(time.time()
+                                                       - 40 * 86400))
+        secs = [{"name": "a", "gfrom": day, "gto": "2099-01-01",
+                 "jdays": 7, "jfrom": "not a date"}]
+        u = sections_used({"CSECTIONS": json.dumps(secs)})
+        self.assertIn(u["gdays"], (41, 42))
+        self.assertEqual(u["jdays"], 7)
+        self.assertEqual(interval_days("1990-01-01"), MAX_CREATED_DAYS)
 
 
 class TestFailures(unittest.TestCase):

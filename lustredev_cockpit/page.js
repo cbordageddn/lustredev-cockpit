@@ -2720,6 +2720,11 @@ function entrySources(d) {
 const createdJira = i => (TICKETS[i.ticket] || [])[2] || 0;
 const createdGerrit = i => /^\d+$/.test(i.key)
   ? (TICKETS["change:" + i.key] || [])[2] || 0 : 0;
+// The epoch of the start of the day D ("YYYY-MM-DD", local), and the days
+// from it to now (what is gathered for an interval starting then)
+const dayStart = d => new Date(d + "T00:00:00").getTime() / 1000;
+const daysSince = d => d ? Math.max(1, Math.min(730, Math.floor(
+  (Date.now() / 1000 - dayStart(d)) / 86400) + 2)) : 0;
 // Whether an entry (its sources I) is of the section S by its sources:
 // it has any of them (none chosen: none), as the sources add up and the
 // filters narrow; the tickets and changes by hand (with the subtasks of a
@@ -2739,6 +2744,11 @@ function bySources(i, s) {
   const since = days => Date.now() / 1000 - days * 86400;
   if (s.jdays) has.push(createdJira(i) >= since(s.jdays));
   if (s.gdays) has.push(createdGerrit(i) >= since(s.gdays));
+  // (created in an interval: from its first day to its last, included)
+  const inside = (t, a, b) => !!t && (!a || t >= dayStart(a))
+    && (!b || t < dayStart(b) + 86400);
+  if (s.jfrom || s.jto) has.push(inside(createdJira(i), s.jfrom, s.jto));
+  if (s.gfrom || s.gto) has.push(inside(createdGerrit(i), s.gfrom, s.gto));
   return has.some(x => x);
 }
 // The periods an entry was created in (the ticket in JIRA, its change on
@@ -2862,6 +2872,10 @@ function describeSection(s) {
   if ((s.hand || []).length) p.push(s.hand.join(", "));
   if (s.jdays) p.push("JIRA created in " + s.jdays + " days");
   if (s.gdays) p.push("Gerrit created in " + s.gdays + " days");
+  const span = (a, b) => a && b ? a + " to " + b : a ? "since " + a
+    : "until " + b;
+  if (s.jfrom || s.jto) p.push("JIRA created " + span(s.jfrom, s.jto));
+  if (s.gfrom || s.gto) p.push("Gerrit created " + span(s.gfrom, s.gto));
   if (!p.length) p.push("no source");
   return p.concat(describeFilters(s)).join(" \u00b7 ");
 }
@@ -3044,7 +3058,8 @@ function switchSection(name, off) {
     key: "", hand: s.hand || [],
     comps: (s.comps || []).filter(c => c.g).map(c => c.n),
     words: (s.comps || []).filter(c => c.j).map(c => c.n),
-    jdays: s.jdays || 0, gdays: s.gdays || 0}))
+    jdays: Math.max(s.jdays || 0, daysSince(s.jfrom)),
+    gdays: Math.max(s.gdays || 0, daysSince(s.gfrom))}))
     .then(() => reload()).finally(() => busy(false));
 }
 // The window making a section of mine (NAME: changing that one), as
@@ -3226,7 +3241,9 @@ function sectionDialog(name, sec = null) {
   const keysOf = l => new Set(l.flatMap(d => (d.comps || []).flatMap(c =>
     [c.g && "component:" + c.n, c.j && "jiraword:" + c.n])
     .concat(d.hand || [], d.jdays ? ["jdays:" + d.jdays] : [],
-            d.gdays ? ["gdays:" + d.gdays] : []).filter(k => k)));
+            d.gdays ? ["gdays:" + d.gdays] : [],
+            d.jfrom ? ["jdays:" + daysSince(d.jfrom)] : [],
+            d.gfrom ? ["gdays:" + daysSince(d.gfrom)] : []).filter(k => k)));
   // (the inputs, kept across the redraws)
   const cin = el("input", "tfq csin");
   cin.placeholder = "+ components\u2026";
@@ -3379,12 +3396,40 @@ function sectionDialog(name, sec = null) {
           row = el("div", "tfr");
           row.append(el("span", "tfl", label));
           // (no count before it is fetched: it would be wrong)
+          const a = f[0] + "from", z = f[0] + "to";
           toggles(row, [7, 14, 30, 90].map(n => [n + " days",
             known(f + ":" + n) ? withOn(t => { t[f] = n; })
               : s[f] === n ? "\u2026" : ""]),
             v => s[f] === parseInt(v), v => {
               s[f] = s[f] === parseInt(v) ? 0 : parseInt(v);
+              // (a period of days: in place of an interval)
+              if (s[f]) { delete s[a]; delete s[z]; }
             });
+          // (or an interval of days, the first or the last one empty: no
+          // bound; in place of a period of days)
+          const span = el("span", "csspan");
+          const date = (k, title) => {
+            const i = el("input");
+            i.type = "date"; i.value = s[k] || ""; i.title = title;
+            i.max = new Date().toISOString().slice(0, 10);
+            i.onchange = () => {
+              if (i.value) s[k] = i.value; else delete s[k];
+              // (a last day without a first one: the 30 days before it,
+              // as what was created before has to be gathered from a day)
+              if (s[z] && !s[a])
+                s[a] = new Date((dayStart(s[z]) - 30 * 86400) * 1000)
+                  .toISOString().slice(0, 10);
+              if (s[a] || s[z]) s[f] = 0;
+              draw();
+            };
+            return i;
+          };
+          const on = s[a] || s[z];
+          span.append("from ", date(a, "Created from this day"),
+                      " to ", date(z, "Created until this day, included "
+                                   + "(empty: until today)"));
+          span.classList.toggle("on", !!on);
+          row.append(span);
           b1.append(row);
         });
       left.append(b1, b2);
@@ -3479,7 +3524,7 @@ function sectionDialog(name, sec = null) {
     const n = nin.value.trim();
     if (!n) return nin.focus();
     if (!s.comps.length && !s.mine.length && !s.hand.length && !s.jdays
-        && !s.gdays) {
+        && !s.gdays && !s.jfrom && !s.jto && !s.gfrom && !s.gto) {
       alert("Choose its sources first");
       return;
     }

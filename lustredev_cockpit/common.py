@@ -683,6 +683,21 @@ def ignored_store():
     return store
 
 
+# (the days gathered for a created interval: at most two years)
+MAX_CREATED_DAYS = 730
+
+
+def interval_days(start):
+    """The days from the date START ("YYYY-MM-DD") to now, to gather what
+    was created since (0: none, or not a date; at most MAX_CREATED_DAYS)"""
+    try:
+        t = time.mktime(time.strptime(str(start), "%Y-%m-%d"))
+    except (TypeError, ValueError):
+        return 0
+    return max(1, min(MAX_CREATED_DAYS,
+                      int((time.time() - t) // 86400) + 2))
+
+
 def sections_used(collapsed, page=None):
     """What my own sections of the page (CSECTIONS in what the page keeps,
     COLLAPSED), those switched on (of PAGE only: "" the todo list), take
@@ -705,6 +720,11 @@ def sections_used(collapsed, page=None):
         for k in ("jdays", "gdays"):
             if isinstance(s.get(k), int):
                 used[k] = max(used[k], s[k])
+            # (an interval: gathered from its first day, kept to it on the
+            # page)
+            d = interval_days(s.get(k[0] + "from"))
+            if d:
+                used[k] = max(used[k], d)
         used["hand"] |= set(s.get("hand") or [])
         for c in s.get("comps") or []:
             if c.get("g"):
