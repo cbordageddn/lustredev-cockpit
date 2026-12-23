@@ -452,6 +452,45 @@ details:not([open]) > summary .fdate { display: inline; }
 .chead.cunres { color: #c62828; }
 .creply { font-weight: normal; color: #888; }
 .ctext { padding-left: 2ch; }
+/* A thread of Gerrit comments: a card, its edge by its state */
+.gth { border: 1px solid #d8dee4; border-left: 3px solid #d8dee4;
+  border-radius: 8px; margin: 8px 0; overflow: hidden; background: #fff;
+  white-space: normal; }
+.gth-unres { border-left-color: #d4a72c; }
+.gth-def { border-left-color: #cf222e; }
+.gth-res { border-left-color: #2da44e; }
+.gthh { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding: 5px 10px; background: #f6f8fa; border-bottom: 1px solid #d8dee4;
+  font-size: 12.5px; font-weight: normal; color: #1f2328; margin: 0; }
+.gthh .gpath { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600; color: #1f2328; }
+.gthh a.gpath { text-decoration: none; }
+.gthh a.gpath:hover { color: #0969da; text-decoration: underline; }
+.gthh .cgo { margin-left: auto; }
+.gthc { display: flex; gap: 10px; padding: 7px 10px; }
+.gthc + .gthc { border-top: 1px dashed #eaeef2; }
+.gav { flex: none; width: 26px; height: 26px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #fff; }
+.gav-bot { background: #8250df; } .gav-me { background: #1a7f37; }
+.gav-p0 { background: #0969da; } .gav-p1 { background: #bc4c00; }
+.gav-p2 { background: #1b7c83; } .gav-p3 { background: #bf3989; }
+.gthb { flex: 1; min-width: 0; }
+.gthw { display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; }
+.gthw b { color: #1f2328; }
+.gthw .gwhen { color: #8c959f; }
+.gthw .cgo { margin-left: auto; }
+.gthq { color: #8c959f; font-size: 12px; margin-top: 2px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtht { margin-top: 2px; line-height: 1.45; white-space: pre-wrap;
+  overflow-wrap: anywhere; }
+.gtht code { background: #eaeef2; border-radius: 4px; padding: 0 4px;
+  font-size: 12.5px; }
+.chip.gsev-major, .chip.gsev-critical, .chip.gsev-blocker,
+.chip.gsev-defect {
+  background: #ffebe9;
+  color: #cf222e; }
+.gthbar { padding: 2px 10px 6px 46px; margin: 0; }
 .allign::after { content: "  (all red events ignored)"; color: #888;
                   font-weight: normal; }
 .l0 > summary { font-size: 1.15em; margin-top: .8em; }

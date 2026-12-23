@@ -1930,6 +1930,89 @@ function commentsToggle(line, m, keep) {
     return box;
   }).catch(e => { box.textContent = "Cannot get the comments: " + e; });
 }
+// A thread of Gerrit comments as a card: a header (its place, its patch
+// set, its state, its link; WHERE: a click on its place) and its COMMENTS
+// ({author, date, message, url, bot, reply_to}), each with an avatar (a
+// bot's purple, mine green), its author, its date and its text (a
+// severity said first, "(minor)", as a chip); then BAR (its replies)
+const SEVERITY_RE = new RegExp("^\\s*\\((minor|major|critical|blocker|defect|nit|"
+  + "nitpick|suggestion|question|info)\\)\\s*", "i");
+function threadCard(th, comments, bar, where) {
+  const card = document.createElement("div");
+  const state = th.resolved ? "res" : th.defect ? "def" : "unres";
+  card.className = "gth gth-" + state;
+  const chip = (cls, t, title) => {
+    const c = document.createElement("span");
+    c.className = "chip " + cls; c.textContent = t;
+    if (title) c.title = title;
+    return c;
+  };
+  card.append(threadHead(th, where, chip));
+  const me = STATE.me || [];
+  comments.forEach(c => {
+    const row = document.createElement("div");
+    row.className = "gthc";
+    const who = c.author || "?";
+    const av = document.createElement("span");
+    av.className = "gav " + (c.bot ? "gav-bot" : me.includes(who) ? "gav-me"
+      : "gav-p" + ([...who].reduce((h, ch) => h + ch.charCodeAt(0), 0)
+                   % 4));
+    av.textContent = c.bot && /\bAI\b/i.test(who) ? "AI"
+      : who.split(/\s+/).filter(w => /^\w/.test(w)).slice(0, 2)
+        .map(w => w[0].toUpperCase()).join("") || "?";
+    av.title = who;
+    const body = document.createElement("div");
+    body.className = "gthb";
+    const h = document.createElement("div");
+    h.className = "gthw";
+    const b = document.createElement("b");
+    b.textContent = who;
+    h.append(b);
+    if (c.bot) h.append(chip("gbot", "bot"));
+    const d = document.createElement("span");
+    d.className = "gwhen"; d.textContent = c.date || "";
+    h.append(d);
+    if (c.url) h.append(gerritLink(c.url));
+    body.append(h);
+    if (c.reply_to) {
+      const q = document.createElement("div");
+      q.className = "gthq"; q.textContent = "\u21b3 " + c.reply_to;
+      body.append(q);
+    }
+    const t = document.createElement("div");
+    t.className = "gtht";
+    const sev = (c.message || "").match(SEVERITY_RE);
+    if (sev) t.append(chip("gsev gsev-" + sev[1].toLowerCase(), sev[1]),
+                      " ");
+    inline(t, sev ? c.message.slice(sev[0].length) : c.message || "");
+    body.append(t);
+    row.append(av, body);
+    card.append(row);
+  });
+  if (bar) { bar.classList.add("gthbar"); card.append(bar); }
+  return card;
+}
+// The header of a thread of comments TH (threadCard): its place (a click:
+// WHERE), its patch set, its state and its link, its chips by CHIP
+function threadHead(th, where, chip) {
+  const head = document.createElement("div");
+  head.className = "chead gthh";
+  const place = (th.file || "(change)") + (th.line ? ":" + th.line : "");
+  const p = document.createElement(where ? "a" : "span");
+  p.className = "gpath"; p.textContent = place;
+  if (where) {
+    p.href = "#"; p.title = where.title;
+    p.onclick = e => { e.preventDefault(); e.stopPropagation(); where.go(); };
+  }
+  head.append(p, chip("", "ps" + th.patch_set, "Patch set " + th.patch_set),
+              th.resolved ? chip("cgrn", "\u2713 resolved",
+                                 "Its thread is resolved")
+              : chip(th.defect ? "cred" : "cyel", "\u25cf unresolved"
+                     + (th.defect ? ", defect" : ""),
+                     "Its thread is not resolved"));
+  if (th.url) head.append(gerritLink(th.url));
+  return head;
+}
 // A link to a comment on Gerrit
 function gerritLink(url) {
   const a = document.createElement("a");
@@ -2074,22 +2157,23 @@ function reportToggle(line, date) {
 }
 // The text of a report entry as html: its lists ("- " or "* " lines) as
 // lists, its other lines as paragraphs, its URLs as links, `code` as code
+// A text put in EL with its URLs as links and `code` as code
+function inline(el, s) {
+  s.split(/(https?:\/\/\S+|`[^`\n]+`)/).forEach((p, i) => {
+    if (i % 2 === 0) { if (p) el.append(p); return; }
+    if (p[0] === "`") {
+      const c = document.createElement("code");
+      c.textContent = p.slice(1, -1); el.append(c);
+    } else {
+      const a = document.createElement("a");
+      a.href = p.replace(/[).,;]+$/, ""); a.target = "_blank";
+      a.textContent = a.href;
+      el.append(a, p.slice(a.href.length));
+    }
+  });
+}
 function entryHtml(text) {
   const frag = document.createDocumentFragment();
-  const inline = (el, s) => {
-    s.split(/(https?:\/\/\S+|`[^`]+`)/).forEach((p, i) => {
-      if (i % 2 === 0) { if (p) el.append(p); return; }
-      if (p[0] === "`") {
-        const c = document.createElement("code");
-        c.textContent = p.slice(1, -1); el.append(c);
-      } else {
-        const a = document.createElement("a");
-        a.href = p.replace(/[).,;]+$/, ""); a.target = "_blank";
-        a.textContent = a.href;
-        el.append(a, p.slice(a.href.length));
-      }
-    });
-  };
   let ul = null;
   text.split("\n").forEach(l => {
     const m = l.match(/^\s*[-*] (.*)$/);
@@ -2128,30 +2212,15 @@ function unresolvedToggle(line, num) {
       return;
     }
     r.threads.forEach(th => {
-      const h = document.createElement("div");
-      h.className = "chead" + (th.defect ? " cunres" : "");
-      // (a click: its first comment in the comments of its message)
-      const w = document.createElement("a");
-      w.className = "cwhere"; w.href = "#";
-      w.textContent = (th.file || "(change)")
-        + (th.line ? ":" + th.line : "") + " (ps" + th.patch_set + ")";
-      w.title = "Show it in the comments of " + th.root.author + "'s "
-        + "message of " + th.root.date;
-      w.onclick = e => {
-        e.preventDefault(); e.stopPropagation();
-        goToComment(t, num, th.root);
-      };
-      h.append(w);
-      if (th.root.url) h.append(" ", gerritLink(th.root.url));
-      box.append(h);
-      th.comments.forEach(c => {
-        const tx = document.createElement("div");
-        tx.className = "ctext";
-        tx.textContent = c.author + " (" + c.date + "): " + c.message;
-        if (c.url) tx.append(" ", gerritLink(c.url));
-        box.append(tx);
-      });
-      box.append(replyBar(line, num, th.reply));
+      // (a click on its place: its first comment in the comments of its
+      // message)
+      box.append(threadCard(
+        {file: th.file, line: th.line, patch_set: th.patch_set,
+         defect: th.defect},
+        th.comments, replyBar(line, num, th.reply),
+        {title: "Show it in the comments of " + th.root.author + "'s "
+           + "message of " + th.root.date,
+         go: () => goToComment(t, num, th.root)}));
     });
   }).catch(e => { box.textContent = "Cannot get the comments: " + e; });
 }

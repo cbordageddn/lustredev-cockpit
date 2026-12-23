@@ -19,7 +19,8 @@ from .common import (
     REPORT_TICKET, Store, TICKET_RE, backport_branches,
     backport_lists, component_of, components, entry_regex, ignored_dict,
     ignored_store, notes_lists, read_actions, save_config, tilde, utc_epoch,
-    warn, write_actions, action_path, MAX_CREATED_DAYS, ACTION_OUTPUTS)
+    warn, write_actions, action_path, MAX_CREATED_DAYS, ACTION_OUTPUTS,
+    BOTS_RE, NOT_PEOPLE_RE)
 from .page import section_text, text_to_html, ticket_text
 from .report import Report
 from .tools import GerritCommentsClient, HAVE_TOOLS
@@ -51,6 +52,14 @@ def comment_url(rep, num, cid):
     """The page of the comment CID of the change NUM on Gerrit"""
     url = rep.change_url.get(str(num), "")
     return f"{url.rstrip('/')}/comment/{cid}/" if url else ""
+
+
+def bot_author(a):
+    """Whether the author A (of a comment, as Gerrit gives it) is a bot: by
+    its name, or a service account"""
+    name = (a or {}).get("name", "")
+    return bool(BOTS_RE.search(name) or NOT_PEOPLE_RE.search(name)
+                or "SERVICE_USER" in ((a or {}).get("tags") or []))
 
 
 def change_unresolved(rep, num):
@@ -95,6 +104,7 @@ def change_unresolved(rep, num):
                                   "author": (c.get("author") or {})
                                   .get("name", "?"),
                                   "date": rep.fmt(utc_epoch(c["updated"])),
+                                  "bot": bot_author(c.get("author")),
                                   "message": c.get("message", "")}
                                  for c in cs]})
     out.sort(key=lambda t: (not t["defect"], t["file"], t["line"] or 0))
